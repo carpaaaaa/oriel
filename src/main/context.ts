@@ -53,13 +53,14 @@ export function openWindow(options: { shy?: boolean; restore?: boolean } = {}): 
 /** A browser window, the one in front, else made. A link from another app
  * can start Oriel with its small window alone (main/index.ts, tabs/little.ts;
  * studio/01 §10.27 keepWindowsAway): the first browser window of that run
- * then brings last time's back, as a plain launch would (start.fresh). */
+ * then brings last time's back, as a plain launch would (start.fresh,
+ * start.empty). */
 export function someWindow(): WindowController {
   const front = model.front ? model.windows.get(model.front) : undefined
   const win = front && !front.shy ? front : [...model.windows.values()].find(w => !w.shy)
   const c = win ? controllerFor(win.id) : undefined
   if (c && !c.base.isDestroyed()) return c
-  return openWindow({ restore: browserOpened ? false : !model.pref<boolean>('start.fresh') })
+  return openWindow({ restore: browserOpened ? false : !model.startsFresh() })
 }
 
 /** No browser window has opened yet in this run (only small windows, if any). */

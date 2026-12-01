@@ -84,6 +84,9 @@ jobs:
       - name: "Hide the column until the edge: the window still moves and resizes"
         if: always()
         run: python test/window_hides_edges.py
+      - name: "Start with no tabs: nothing of last time comes back but the pins"
+        if: always()
+        run: python test/start_empty.py
       - name: "Scroll with the middle button stays off when it is off"
         if: always()
         run: python test/pages_autoscroll_off.py

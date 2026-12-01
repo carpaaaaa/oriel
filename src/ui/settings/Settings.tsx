@@ -79,6 +79,8 @@ function applies(id: string): boolean {
     // no title to type over, still opens the address (Search 1.0.22).
     case 'tabs.clickAddressOnly': return (side && icons) || !p('tabs.clickRenames')
     case 'tabs.clickRenames': return !(side && icons)
+    // Nothing of last time comes back: there is no fresh window to ask for.
+    case 'start.fresh': return !p('start.empty')
     default: return true
   }
 }
@@ -109,6 +111,7 @@ function needs(id: string): string {
     case 'shield.stealth': return 'Only with Block ads and trackers on'
     case 'tabs.clickAddressOnly': return 'Has no effect while Double click to rename is on'
     case 'tabs.clickRenames': return 'Only with titles in the column or tabs across the top'
+    case 'start.fresh': return 'Has no effect while Start with no tabs is on'
     default: return 'Only with the tabs down a side'
   }
 }

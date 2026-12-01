@@ -87,8 +87,9 @@ t.ok(ev(tab, "getComputedStyle(document.querySelector('.st-head h1')).fontSize")
 
 # 3. Every row of SettingsIndex, in the Mac's order, minus the Mac's own.
 removed = ev(tab, "Object.keys(window.__settings ? {} : {})")
-# Oriel's own rows, not the Mac's: Window buttons (Themes).
-OWN = {"window.buttons"}
+# Oriel's own rows, not the Mac's: Window buttons (Themes), the Settings button
+# and Start with no tabs (test/start_empty.py).
+OWN = {"window.buttons", "settings.door", "start.empty"}
 catalog = [i for i in ev(tab, "window.__settings.items.map(i => i.id)") if i not in OWN]
 mac = [i["id"] for i in INDEX["items"] if i["id"] not in OWN]
 # 158, and Search 1.0.20-1.0.22's Export spaces, Show the bookmarks bar only on

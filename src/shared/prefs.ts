@@ -153,6 +153,8 @@ export const defaults = {
   'pins.folders': true,
   'pins.commandNewTab': false,
   'start.fresh': false,
+  /** Oriel's own: nothing of last time's tabs comes back, not even groups or named tabs (model.startFresh). */
+  'start.empty': false,
   // Passwords: save, fill and prove are the data module's (data/passwords.ts)
   'passkeys': true,
   // Privacy

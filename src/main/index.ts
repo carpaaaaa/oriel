@@ -209,7 +209,7 @@ app.whenReady().then(async () => {
     // never an Oriel running with no window at all.
     void arriveAll(urls).then(() => { if (!BaseWindow.getAllWindows().length) someWindow() })
   } else {
-    const first = openWindow({ restore: !model.pref<boolean>('start.fresh') })
+    const first = openWindow({ restore: !model.startsFresh() })
     if (urls.length) void arriveAll(urls)
     // Opened by the Jump List's New Private Tab: its window, a private tab in it.
     else if (action === 'privateTab') void doLaunch('privateTab', first).catch(e => keep('launch', e))

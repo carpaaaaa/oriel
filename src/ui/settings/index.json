@@ -1522,6 +1522,32 @@
    ]
   },
   {
+   "id": "start.empty",
+   "group": "tabwindows",
+   "icon": "plus.square",
+   "title": "Start with no tabs",
+   "detail": "Oriel opens on an empty tab; nothing of last time comes back",
+   "more": "Not even groups or named tabs. Pins stay, back at their own page. What you had open is still in History, but it is not brought back when Oriel starts.",
+   "keys": [
+    "start.empty"
+   ],
+   "words": [
+    "restore",
+    "session",
+    "startup",
+    "on startup",
+    "reopen",
+    "last session",
+    "previous session",
+    "new empty tab",
+    "empty",
+    "blank",
+    "clean",
+    "no tabs",
+    "do not restore"
+   ]
+  },
+  {
    "id": "search.engine",
    "group": "search",
    "icon": "magnifyingglass",

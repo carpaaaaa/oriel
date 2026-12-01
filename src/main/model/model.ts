@@ -282,12 +282,18 @@ class Model extends EventEmitter {
     this.readPins()
     this.folders = readJSON('pin-folders.json', new Map<string, PinFolder[]>(), decodeFolders)
     this.pendingWindows = readJSON<WindowFile[]>('windows.json', [], raw => decodeWindows(raw))
-    if (this.pref<boolean>('start.fresh')) this.startFresh()
+    if (this.startsFresh()) this.startFresh()
     onFlush(final => (final ? this.flush() : this.saveAll()))
   }
 
   pref<T = unknown>(key: PrefKey): T {
     return (this.prefs[key] ?? tabDefaults[key] ?? defaultOf(key)) as T
+  }
+
+  /** Last time's tabs stay shut: Start with a fresh window (pins, groups and
+   * named tabs come back) or Oriel's own Start with no tabs (nothing does). */
+  startsFresh(): boolean {
+    return !!(this.pref<boolean>('start.fresh') || this.pref<boolean>('start.empty'))
   }
 
   /** A key's default: the tabs module's own, a module's, or Prefs.swift's. */
@@ -494,7 +500,7 @@ class Model extends EventEmitter {
       const mine = this.pendingWindows.shift()
       if (mine) { win.place = placementOf(mine); win.space = this.spaceOf(mine.space) ? mine.space : win.space; if (mine.folded) win.sidebar.folded = true }
       // Not asked to restore: last time's other windows don't come back.
-      if (!options.restore && !this.pref<boolean>('start.fresh')) this.pendingWindows = []
+      if (!options.restore && !this.startsFresh()) this.pendingWindows = []
     } else if (from) {
       win.saved = from.rows
     } else {
@@ -685,11 +691,16 @@ class Model extends EventEmitter {
     win.active[space] = tab.id
   }
 
+  /** Last time's tabs cut from the session files before any window reads them:
+   * what Start with a fresh window leaves (freshShape), or with Start with no
+   * tabs (start.empty, Oriel's own) nothing at all: the pins are pins.json's,
+   * back at their home, and each window opens on an empty tab. */
   private startFresh(): void {
+    const bare = !!this.pref<boolean>('start.empty')
     for (const s of this.spaces) {
       if (!fileExists(sessionFile(s.id))) continue
       const shape = this.readShape(s.id)
-      const left = freshShape(shape)
+      const left = bare ? { ...emptyShape(), active: -1 } : freshShape(shape)
       if (left.tabs.length !== shape.tabs.length || shape.active >= 0) writeJSONNow(sessionFile(s.id), encodeShape(left))
     }
     if (this.pendingWindows.length > 1) {
