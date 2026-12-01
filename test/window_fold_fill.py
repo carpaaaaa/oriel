@@ -42,9 +42,12 @@ def page_vs_window():
 
 
 def fills():
+    """The page to the window's edges; a window that can be resized keeps the grips just inside them
+    (test/window_hides_edges.py), so the page stops that short of each edge."""
     f = frame()
     p = f["pages"][0]["rect"]
-    return abs(p["width"] - f["visual"]["width"]) <= 1 and abs(p["height"] - f["visual"]["height"]) <= 1
+    rim = 2 * f["grip"]["inside"] if f["kind"] == "drawn" and f["state"] in ("free", "snapped") else 0
+    return abs(p["width"] + rim - f["visual"]["width"]) <= 1 and abs(p["height"] + rim - f["visual"]["height"]) <= 1
 
 
 try:

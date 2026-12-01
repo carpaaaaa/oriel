@@ -99,10 +99,13 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 /* Folded with Ctrl+S: the page fills the window to its edges, no band for the window's buttons (they
    come down at the top), no gap; in a window drawn by Oriel the page takes the window's own corners. */
 .window.fill { --top: 0; }
-.window.fill .card, .window.fill:not(:has(.sidebar)) .card { top: 0; left: 0; right: 0; bottom: 0; border-radius: 0; box-shadow: none; }
-:root[data-frame="drawn"][data-state="free"] .window.fill .card { border-radius: var(--window-radius); }
+.window.fill .card, .window.fill:not(:has(.sidebar)) .card { top: var(--rim, 0px); left: var(--rim, 0px); right: var(--rim, 0px); bottom: var(--rim, 0px); border-radius: 0; box-shadow: none; }
 .window.fill :is(.caption-buttons, .chrome-end, .top-strip) { display: none; }
-.window.fill.line .card, .window.fill.line:not(:has(.sidebar)) .card { top: 2px; }
+.window.fill.line .card, .window.fill.line:not(:has(.sidebar)) .card { top: max(2px, var(--rim, 0px)); }
+/* A window that can still be resized keeps the grips just inside its edges in reach (chrome/frame.ts):
+   the page stops that short of them, as the card's gap does with the tabs in sight (4 on Windows). */
+:root[data-frame="drawn"]:is([data-state="free"], [data-state="snapped"]) .window.fill { --rim: var(--grip-in); }
+:root[data-frame="drawn"][data-state="free"] .window.fill .card { border-radius: max(0px, calc(var(--window-radius) - var(--rim, 0px))); }
 
 /* The window's buttons drawn by Oriel (chrome/Buttons.tsx, Settings › Themes ›
    Window buttons); with the native frame they are Windows' own (drawn here
@@ -158,6 +161,9 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 .reveal-strip { position: fixed; left: 0; right: 0; top: 0; height: var(--caption-height); background: var(--frame);
   box-shadow: 0 1px 0 var(--hairline), 0 4px 12px rgba(0, 0, 0, .10); animation: reveal-in var(--dur-quick) var(--ease-quick); }
 @keyframes reveal-in { from { transform: translateY(-100%); } }
+/* With Windows' own frame (window.nativeFrame) the strip is a title bar Windows moves, as the band is. */
+:root[data-root="overlay"]:not([data-frame="drawn"]) .reveal-strip { -webkit-app-region: drag; }
+:root[data-root="overlay"]:not([data-frame="drawn"]) .reveal-strip :is(button, a, input, .chrome-end) { -webkit-app-region: no-drag; }
 /* The page's zoom (main/window/zoom.ts): the Mac's announcement, centred 30
    above the page's foot (studio/02 §4.6 Avviso: ground, hairline, 12, 15 / 9,
    black 10% radius 18 y 6). */
@@ -185,6 +191,10 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 .grip-top-right { clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - var(--grip-out) - var(--grip-in)) 100%, 0 calc(var(--grip-out) + var(--grip-in))); }
 .grip-bottom-left { clip-path: polygon(0 0, calc(var(--grip-out) + var(--grip-in)) 0, 100% calc(100% - var(--grip-out) - var(--grip-in)), 100% 100%, 0 100%); }
 .grip-bottom-right { clip-path: polygon(calc(100% - var(--grip-out) - var(--grip-in)) 0, 100% 0, 100% 100%, 0 100%, 0 calc(100% - var(--grip-out) - var(--grip-in))); }
+/* The same grips on what the overlay lays over the window's edges (chrome/LayerGrips.tsx): the overlay
+   starts at the window's visible edge, so only their inside part, along its own edges. */
+.grips.layer-grips { position: fixed; inset: 0; }
+.grips.layer-grips.on-strip :is(.grip-left, .grip-right) { bottom: 0; }
 
 /* Room beside the page (the extensions' side panel, studio/02 §4.1: 300 to
    640, at least 320 of page beside it, never under 240): the card gets

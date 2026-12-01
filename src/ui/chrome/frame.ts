@@ -15,10 +15,12 @@ import type { Edge } from '../../shared/modules/window'
  * strip's pieces are carried by the tabs module (sidebar/drag.ts, tabbar/). */
 const TAKEN = 'button, input, textarea, select, a, [contenteditable], [data-no-drag], .row, .pin, .grip, .address-line, .caption-buttons, .card, .grips, ' +
   '.square, .tile, .group-heading, .folder-heading, .keep-line, .strip-tab, .strip-pin, .strip-group-name'
-/** Surfaces that move the window. */
-const MOVES = '.drag, .top-strip, .sidebar, .window'
+/** Surfaces that move the window (the strip that comes down at the top and the
+ * column out over the page are in the overlay, wired there: chrome/register.tsx,
+ * sidebar/Fold.tsx). */
+const MOVES = '.drag, .top-strip, .sidebar, .window, .reveal-strip'
 /** Surfaces where a double click maximizes, as a title bar does. */
-const STRIP = '.drag, .top-strip'
+const STRIP = '.drag, .top-strip, .reveal-strip'
 /** Windows' drag threshold (SM_CXDRAG) at 100%. */
 const THRESHOLD = 4
 
@@ -35,8 +37,11 @@ export function isStrip(target: EventTarget | null): boolean {
 
 const drawn = () => state.frame?.kind === 'drawn'
 
-/** Wire moving, double click and the clear margin on the frame element. */
-export function wireFrame(frame: HTMLElement): () => void {
+/** Wire moving, double click and the clear margin on the frame element. In the
+ * overlay (`margin: false`) there is no margin to let clicks through: only the
+ * moving and the double click. */
+export function wireFrame(frame: HTMLElement, opts: { margin?: boolean } = {}): () => void {
+  const margin = opts.margin !== false
   let press: { x: number; y: number; id: number } | null = null
   let byHand = false
   let asked: { hollow: boolean; rev: number } | null = null
@@ -75,7 +80,7 @@ export function wireFrame(frame: HTMLElement): () => void {
   // Over the clear margin the window lets clicks through; the main process
   // watches the pointer until it comes back.
   const hover = (e: PointerEvent) => {
-    if (!drawn() || state.frame?.state !== 'free' || byHand || e.buttons) return
+    if (!margin || !drawn() || state.frame?.state !== 'free' || byHand || e.buttons) return
     const hollow = e.target === frame
     if (hollow === state.frame?.hollow) return
     // Ask once per state the main process sent.

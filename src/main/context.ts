@@ -6,7 +6,7 @@ import { controllerFor, focusedController, WindowController } from './views/wind
 import { runtimeFor } from './views/tabs'
 import type { Context } from './router'
 import { wireKeys } from './keys'
-import { testEnv } from './testhooks'
+import { quietWorld } from './testhooks'
 
 export function need(ctx: Context): WindowController {
   const c = ctx.window ?? focusedController()
@@ -25,13 +25,15 @@ export function setSessions(f: typeof pageSessionFor): void { pageSessionFor = f
 /** Test worlds on a Mac stay out of sight: no Dock icon, no focus taken, an
  * invisible window that lets clicks through. Pages still draw (it is not
  * hidden, only transparent), so pictures and timings stay true.
- * SEARCH_SHOW=1 shows them, for a person to use a test world. */
-export const quietTests = process.platform === 'darwin' && !!testEnv('SEARCH_PROBE') && testEnv('SEARCH_SHOW') !== '1'
+ * SEARCH_SHOW=1 shows them, for a person to use a test world. On Windows
+ * the same with SEARCH_QUIET=1 (testhooks.ts), off the taskbar too. */
+export const quietTests = quietWorld()
 
 function quiet(c: WindowController): void {
   const base = c.base
   base.setOpacity(0)
   base.setIgnoreMouseEvents(true)
+  if (process.platform === 'win32') base.setSkipTaskbar(true)
   base.show = () => base.showInactive()
   base.focus = () => {}
 }

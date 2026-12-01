@@ -19,10 +19,10 @@ import { model } from '../model/model'
 import { DWMWA, WS, win32, type Placement } from '../win/user32'
 import { appIcon, iconOption } from '../win/icon'
 import type { WindowController } from '../views/window'
-import { testEnv } from '../testhooks'
+import { quietWorld, testEnv } from '../testhooks'
 
 /** As quietTests in context.ts (not imported: frame.ts loads before it). */
-const quietTests = process.platform === 'darwin' && !!testEnv('SEARCH_PROBE') && testEnv('SEARCH_SHOW') !== '1'
+const quietTests = quietWorld()
 
 /** Clear room for the window's shadow (tokens.css --window-shadow fits in it). */
 export const ROOM: Insets = { top: 30, right: 40, bottom: 50, left: 40 }
@@ -163,6 +163,9 @@ export class Frame {
   private lastFree: Rectangle | null = null
   /** Corrections made for a client area past the screen's edges (tests). */
   fixes: string[] = []
+  /** What the interface last asked of the frame: 'move', 'resize <edge>' (tests). */
+  asked: string[] = []
+  private ask(what: string): void { this.asked.push(what); if (this.asked.length > 20) this.asked.shift() }
 
   constructor(private readonly c: WindowController, kind: FrameKind) {
     this.kind = kind
@@ -353,6 +356,7 @@ export class Frame {
   /** A press on the strip (at x, y, screen DIP) moved past the threshold:
    * hand it to Windows' move loop. */
   startDrag(press?: { x: number; y: number }): void {
+    this.ask('move')
     const w = win32()
     if (this.manual || !w || !this.hwnd || this.state === 'fullScreen') return
     const b = this.c.base
@@ -386,6 +390,7 @@ export class Frame {
   moveDrag(phase: 'start' | 'move' | 'end', x: number, y: number): void {
     const b = this.c.base
     if (phase === 'start') {
+      this.ask('move')
       if (this.state === 'fullScreen') return
       if (this.state === 'maximized') {
         b.unmaximize()
@@ -402,6 +407,7 @@ export class Frame {
   // resizing
 
   startResize(edge: Edge): void {
+    this.ask(`resize ${edge}`)
     const w = win32()
     if (this.manual || !w || !this.hwnd || variant.resize === 'manual') return
     if (this.state === 'maximized' || this.state === 'fullScreen') return
@@ -413,7 +419,7 @@ export class Frame {
 
   resizeDrag(edge: Edge, phase: 'start' | 'move' | 'end', x: number, y: number): void {
     const b = this.c.base
-    if (phase === 'start') { this.drag = { bounds: b.getBounds(), x, y }; return }
+    if (phase === 'start') { this.ask(`resize ${edge}`); this.drag = { bounds: b.getBounds(), x, y }; return }
     if (!this.drag) return
     if (phase === 'end') { this.drag = null; this.refresh(); return }
     const s = this.drag.bounds
@@ -672,6 +678,9 @@ export class Frame {
     }
     if (w && this.hwnd) { out.client = w.clientRect(this.hwnd); out.monitor = w.monitorOf(this.hwnd) }
     out.fixes = this.fixes.slice(-10)
+    out.asked = this.asked.slice()
+    // The window's handle whatever its frame (`hwnd` is the drawn frame's own): for Windows' hit test.
+    out.handle = w ? w.hwnd(this.c.base.getNativeWindowHandle()) : 0
     out.pages = this.c.pageBounds()
     const wc = this.c.activeRuntime()?.contents
     out.zoom = wc && !wc.isDestroyed() ? wc.getZoomFactor() : null

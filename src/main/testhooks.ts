@@ -17,3 +17,11 @@ export function testHooksAllowed(packaged: boolean = app.isPackaged): boolean {
 export function testEnv(name: string, packaged: boolean = app.isPackaged): string | undefined {
   return testHooksAllowed(packaged) ? process.env[name] : undefined
 }
+
+/** A test world kept out of sight: always on a Mac; on Windows with
+ * SEARCH_QUIET=1, for running tests on a PC someone is using (CI keeps its
+ * windows visible: real input needs them). SEARCH_SHOW=1 shows them. */
+export function quietWorld(): boolean {
+  if (!testEnv('SEARCH_PROBE') || testEnv('SEARCH_SHOW') === '1') return false
+  return process.platform === 'darwin' || (process.platform === 'win32' && testEnv('SEARCH_QUIET') === '1')
+}

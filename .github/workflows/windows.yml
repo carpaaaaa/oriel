@@ -81,6 +81,9 @@ jobs:
       - name: "Show how far you've read, in the column and across the top"
         if: always()
         run: python test/tabs_reading.py
+      - name: "Hide the column until the edge: the window still moves and resizes"
+        if: always()
+        run: python test/window_hides_edges.py
       - name: "Scroll with the middle button stays off when it is off"
         if: always()
         run: python test/pages_autoscroll_off.py

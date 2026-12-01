@@ -4,7 +4,7 @@
 // the layer): a strip of 40 over the page with Minimize, Exit Full Screen and
 // Close, so a window is never left without a way out.
 
-import { createEffect, createRoot, For, on, onMount } from 'solid-js'
+import { createEffect, createRoot, For, on, onCleanup, onMount } from 'solid-js'
 import { outlet, registerPanel } from '../lib/registry'
 import { cornerRight } from '../data/where'
 import { cmd, state } from '../lib/store'
@@ -13,17 +13,27 @@ import { CaptionButtons, buttonStyle } from './Buttons'
 import { curve, Springs } from '../sidebar/motion'
 import { SplitDrop } from './SplitDrop'
 import { SPLIT_DROP } from '../../shared/modules/window'
+import { wireFrame } from './frame'
+import { LayerGrips } from './LayerGrips'
 
 function Reveal() {
+  let el!: HTMLDivElement
+  // In a window (the tabs folded, Hide the column until the pointer reaches
+  // the edge) the strip is the band it stands for: it moves the window, a
+  // double click maximizes, and the window resizes from its top (chrome/frame.ts).
+  onMount(() => onCleanup(wireFrame(el, { margin: false })))
   return (
-    <div class="reveal-strip" classList={{ inline: buttonStyle() === 'inline' }} data-window-ui="reveal"
-      style={{ 'border-radius': state.frame?.kind === 'drawn' && state.frame.state === 'free' ? '17.5px 17.5px 0 0' : undefined }}>
-      {/* The bookmark button, up beside the window's buttons as in the band (data/where.ts). */}
-      <div class="chrome-end" style={{ right: `${cornerRight()}px` }}>
-        <For each={outlet('chrome.end')}>{C => <C />}</For>
+    <>
+      <div ref={el} class="reveal-strip" classList={{ inline: buttonStyle() === 'inline' }} data-window-ui="reveal"
+        style={{ 'border-radius': state.frame?.kind === 'drawn' && state.frame.state === 'free' ? '17.5px 17.5px 0 0' : undefined }}>
+        {/* The bookmark button, up beside the window's buttons as in the band (data/where.ts). */}
+        <div class="chrome-end" style={{ right: `${cornerRight()}px` }}>
+          <For each={outlet('chrome.end')}>{C => <C />}</For>
+        </div>
+        <CaptionButtons full={state.frame?.state === 'fullScreen'} />
       </div>
-      <CaptionButtons full={state.frame?.state === 'fullScreen'} />
-    </div>
+      <LayerGrips class="on-strip" edges={['top', 'top-left', 'top-right', 'left', 'right']} />
+    </>
   )
 }
 

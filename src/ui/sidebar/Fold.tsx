@@ -9,9 +9,12 @@
 // while it goes back) and sizes the overlay to it (main/window/edges.ts); on
 // the window drawn by Oriel its outer corners are the window's.
 
-import { createEffect, on, onMount, Show } from 'solid-js'
+import { createEffect, on, onCleanup, onMount, Show } from 'solid-js'
 import { state } from '../lib/store'
 import type { OverlayLayer } from '../../shared/state'
+import type { Edge } from '../../shared/modules/window'
+import { wireFrame } from '../chrome/frame'
+import { LayerGrips } from '../chrome/LayerGrips'
 import { Column } from './Sidebar'
 import { TabBar } from '../tabbar/TabBar'
 import { CaptionButtons } from '../chrome/Buttons'
@@ -45,6 +48,12 @@ export function FoldLayer(p: { layer: OverlayLayer }) {
     setTimeout(() => { if (out.playState !== 'finished') out.cancel() }, t.duration + 100)
   }
   onMount(comeOut)
+  // Out over the page it is still the column: its empty places move the
+  // window drawn by Oriel (chrome/frame.ts), as when it is in sight.
+  onMount(() => onCleanup(wireFrame(el, { margin: false })))
+  // The window's edges it lies on keep their grips (chrome/LayerGrips.tsx).
+  const edges = (): Edge[] => strip() ? ['top', 'top-left', 'top-right', 'left', 'right']
+    : state.sidebar.side === 'right' ? ['right', 'top', 'bottom', 'top-right', 'bottom-right'] : ['left', 'top', 'bottom', 'top-left', 'bottom-left']
   createEffect(on(() => !!(p.layer as { going?: boolean }).going, going => {
     if (going) {
       const t = timing(false)
@@ -54,11 +63,14 @@ export function FoldLayer(p: { layer: OverlayLayer }) {
     else comeOut()
   }, { defer: true }))
   return (
-    <div ref={el} class="fold-out on-frame" data-tabs-ui="fold" classList={{ right: !strip() && state.sidebar.side === 'right', top: strip() }}
-      style={{ width: strip() ? undefined : `${width()}px`, height: strip() ? `${height()}px` : undefined, 'border-radius': corners(), overflow: 'hidden' }}>
-      <Show when={strip()} fallback={<Column />}><TabBar /></Show>
-      {/* The tabs folded in a window: the page fills it, the window's buttons come down with the strip. */}
-      <Show when={strip() && state.chrome === 'windows' && capBand()}><CaptionButtons /></Show>
-    </div>
+    <>
+      <div ref={el} class="fold-out on-frame" data-tabs-ui="fold" classList={{ right: !strip() && state.sidebar.side === 'right', top: strip() }}
+        style={{ width: strip() ? undefined : `${width()}px`, height: strip() ? `${height()}px` : undefined, 'border-radius': corners(), overflow: 'hidden' }}>
+        <Show when={strip()} fallback={<Column />}><TabBar /></Show>
+        {/* The tabs folded in a window: the page fills it, the window's buttons come down with the strip. */}
+        <Show when={strip() && state.chrome === 'windows' && capBand()}><CaptionButtons /></Show>
+      </div>
+      <LayerGrips edges={edges()} />
+    </>
   )
 }

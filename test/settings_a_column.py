@@ -163,7 +163,8 @@ time.sleep(0.4)
 # page takes the window; 28 from the edge (Search 1.0.22) after 0.05 s it comes out; Ctrl+S keeps it out.
 setting("sidebar.hides", True)
 w = b.window()["sidebar"]
-t.ok(w["folded"] and not k.rect(".sidebar") and k.near(k.wrect(".card")["x"], 0), f"on: the column rests folded, the page takes the whole window ({w['folded']})")
+# (A window that can be resized keeps the grips just inside its edges: the page stops 4 short, test/window_hides_edges.py.)
+t.ok(w["folded"] and not k.rect(".sidebar") and (k.near(k.wrect(".card")["x"], 0) or k.near(k.wrect(".card")["x"], 4)), f"on: the column rests folded, the page takes the whole window ({w['folded']})")
 v = frame()["visual"]
 pointer(v["x"] + 8, v["y"] + 300)
 time.sleep(0.02)
