@@ -27,8 +27,9 @@ def last_time(world, **prefs):
     d = b.folder()
     d.mkdir(parents=True, exist_ok=True)
 
-    def entry(name, **kw):
-        return {"url": k.url(name), "title": name, "muted": False, **kw}
+    # (`page`, not `name`: a named tab passes name="Keep".)
+    def entry(page, **kw):
+        return {"url": k.url(page), "title": page, "muted": False, **kw}
 
     tabs = [entry("pinned", pin="P", pinID=PIN, home=k.url("pinhome")), entry("named", name="Keep"), entry("grouped", groupID=G1),
             entry("loose1"), entry("loose2")]
