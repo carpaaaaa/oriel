@@ -106,7 +106,9 @@ benchRequest('window.drag', async req => {
     wc.sendInputEvent({ type: 'mouseMove', modifiers: ['leftbuttondown', ...keys(p)], ...where })
   }
   await new Promise(r => setTimeout(r, 16))
-  wc.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, modifiers: keys(path[path.length - 1]), ...at(path[path.length - 1]) })
+  // `release`: keys held at the release only, no move saying so first (Shift pressed with the pointer at rest, its key heard elsewhere).
+  const release = Array.isArray(req.release) ? (req.release as Mod[]) : keys(path[path.length - 1])
+  wc.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, modifiers: release, ...at(path[path.length - 1]) })
   await new Promise(r => setTimeout(r, 100))
   return { bounds: c.base.getBounds() }
 })

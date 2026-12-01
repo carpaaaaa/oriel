@@ -11,6 +11,19 @@ import type { WindowController } from '../views/window'
 
 const waiting = new WeakMap<WindowController, ReturnType<typeof setTimeout>>()
 
+/** A tab carried in the column or the strip (sidebar/drag.ts, tabbar/drag.ts): the interface (or the
+ * overlay, for the column out over the page) takes the keys until it lands, so Shift pressed with
+ * the pointer at rest marks the tab it is on and Escape puts it back. The press had brought the tab
+ * to the front, and the page had the keys, or was about to: that wait stops. Never in a window
+ * without the focus on Windows (it would bring Oriel in front, as above). */
+export function keysToCarry(c: WindowController, overlay = false): void {
+  clearTimeout(waiting.get(c))
+  waiting.delete(c)
+  if (c.base.isDestroyed() || (process.platform === 'win32' && !c.base.isFocused())) return
+  const wc = overlay ? c.overlay.webContents : c.ui.webContents
+  if (!wc.isDestroyed() && !wc.isFocused()) wc.focus()
+}
+
 export function focusPageSoon(c: WindowController): void {
   clearTimeout(waiting.get(c))
   waiting.delete(c)

@@ -10,7 +10,7 @@ import { need, tabRuntime } from '../context'
 import { closeField, fieldShowing, launch, openField, putAway, stayUp } from '../field/commands'
 import type { WindowController } from '../views/window'
 import { putToSleep } from './sleep'
-import { focusPageSoon } from './focus'
+import { focusPageSoon, keysToCarry } from './focus'
 
 const win = (c: WindowController) => c.record
 const resolve = (input: string) => (internalKind(input.trim()) ? input.trim() : resolveInput(input, model.pref<string>('search.engine')).url)
@@ -127,6 +127,7 @@ handle('tab.closeOthers', ({ id }, ctx) => {
 handle('tab.closeBelow', ({ id }, ctx) => model.closeBelow(win(need(ctx)), id))
 handle('tab.closeMany', ({ ids }, ctx) => model.closePicked(win(need(ctx)), ids))
 handle('tab.pick', ({ id, mode }, ctx) => model.pick(win(need(ctx)), id, mode))
+handle('tab.carryKeys', ({ overlay }, ctx) => keysToCarry(need(ctx), !!overlay))
 handle('tab.nth', ({ n }, ctx) => { const c = need(ctx); model.nth(win(c), n); closeField(c); focusPageSoon(c) })
 handle('tab.step', ({ by }, ctx) => { const c = need(ctx); model.step(win(c), by); closeField(c); focusPageSoon(c) })
 handle('tab.switch', ({ by }, ctx) => model.switchStep(win(need(ctx)), by))

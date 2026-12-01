@@ -176,12 +176,10 @@ def shift_tests(layout):
     print(f"- {where}: Shift pressed and let go mid-carry, by the key's own events")
     th = drag_over(Z, Y, [(300, False)], layout, at=0.1)
     b.wait_for(lambda: b.ui("document.documentElement.classList.contains('carrying')"), within=10, what="the carry under way")
-    # The pointer has to be at rest on the tab: a later move would say Shift isn't down.
-    lifted = ".line.carried" if layout == "side" else ".strip-tab.carried"
-    b.wait_for(lambda: b.ui("(() => { const c = document.querySelector(%r)?.getBoundingClientRect(); const y = document.querySelector(%r)?.getBoundingClientRect();"
-                            " return !!c && !!y && Math.abs((c.top + c.bottom) / 2 - (y.top + y.bottom) / 2) < 6 && Math.abs((c.left + c.right) / 2 - (y.left + y.right) / 2) < 12 })()" % (lifted, sel(Y, layout))),
-               within=15, what="the carried tab over Y")
-    time.sleep(1.0)
+    # The pointer has to be at rest on the tab: a later move would say Shift isn't down. (It rests
+    # after the twelve steps of the way; the lines below it have made room by then, so the carried
+    # line is no longer over the tab's own, as this waited for until 0.1.38: never true, red since.)
+    time.sleep(1.2)
     b.ui("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true })); true")
     t.ok(b.wait_for(lambda: marked() == Y, within=8, what="Y marked by the key"), "Shift pressed with the pointer still: marked")
     b.ui("window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' })); true")
@@ -189,6 +187,23 @@ def shift_tests(layout):
     th.join()
     time.sleep(0.6)
     t.ok(split_of(Y) is None, "let go without Shift: no split")
+
+    # carpa, 1 Dec 2026: Shift held, a tab carried onto another, let go: no split. A tab pressed in a
+    # window with the focus gives the page the keys (tabs/focus.ts), so Shift pressed with the pointer
+    # at rest over the tab never reached the carry, and the release, which says Shift is down, wasn't read.
+    print(f"- {where}: Shift pressed with the pointer at rest, its key heard elsewhere: the release splits")
+    a, z = centre(sel(Z, layout)), centre(sel(Y, layout))
+    path = [a] + [[a[0] + (z[0] - a[0]) * i / 12, a[1] + (z[1] - a[1]) * i / 12] for i in range(1, 13)] + [z] * 40
+    b.call({"do": "window.drag", "path": path, "release": ["shift"]}, timeout=60)
+    s = None
+    try:
+        s = b.wait_for(lambda: split_of(Y), within=4, what="the split")
+    except AssertionError:
+        pass
+    t.ok(bool(s) and s["tabs"] == [Y, Z], f"let go with Shift down: the two side by side ({s and len(s['tabs'])})")
+    if s:
+        b.cmd("split.separate")
+        time.sleep(0.5)
 
     # Split View without Shift, an option (tabs.splitDrop, carpa, 25 Nov 2026): the middle of a tab splits with no key.
     print(f"- {where}: no Shift, option on, let go on the middle of a tab: the two side by side")
@@ -201,6 +216,86 @@ def shift_tests(layout):
     t.ok(s["tabs"] == [Y, Z], f"the carried tab on the right of the one it was let go on ({len(s['tabs'])} pages)")
     b.cmd("prefs.set", key="tabs.splitDrop", value=False)
 
+    for nm in names:
+        b.cmd("tab.close", id=tab(nm)["id"])
+    time.sleep(0.6)
+
+
+def native(plan):
+    """Windows' own messages to the window, as a person's mouse and Shift make them, not the bench's
+    sendInputEvent (which goes past Windows' input to the view): steps ("d"|"m"|"u", x, y) in the
+    interface's coordinates, ("S", down), ("w", seconds). Shift is held in the key state the window's
+    thread reads (attached to ours) and its key sent to the window, which gives it to the view with the
+    keys: nothing is typed into another app."""
+    import ctypes
+    from ctypes import wintypes
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    f = b.call({"do": "window.frame"})["frame"]
+    hwnd, s = f["handle"], f["scale"]
+    send = u.SendMessageW
+    send.restype = ctypes.c_ssize_t
+    send.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+    pid = wintypes.DWORD()
+    ui = u.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+    me = k.GetCurrentThreadId()
+    u.AttachThreadInput(me, ui, True)
+    keys = (ctypes.c_ubyte * 256)()
+    u.GetKeyboardState(keys)
+    shift = False
+
+    def lp(x, y):
+        px, py = round(x * s), round(y * s)
+        return ((py & 0xFFFF) << 16) | (px & 0xFFFF)
+
+    def mk(button):
+        return (1 if button else 0) | (4 if shift else 0)
+
+    try:
+        for step in plan:
+            if step[0] == "d":
+                send(hwnd, 0x200, mk(False), lp(*step[1:]))
+                send(hwnd, 0x201, mk(True), lp(*step[1:]))
+            elif step[0] == "m":
+                send(hwnd, 0x200, mk(True), lp(*step[1:]))
+                time.sleep(0.015)
+            elif step[0] == "u":
+                send(hwnd, 0x202, mk(False), lp(*step[1:]))
+            elif step[0] == "S":
+                shift = step[1]
+                keys[0x10] = keys[0xA0] = 0x80 if shift else 0
+                u.SetKeyboardState(keys)
+                send(hwnd, 0x100 if shift else 0x101, 0x10, 0x002A0001 if shift else 0xC02A0001 - (1 << 32))
+            elif step[0] == "w":
+                time.sleep(step[1])
+    finally:
+        keys[0x10] = keys[0xA0] = 0
+        u.SetKeyboardState(keys)
+        u.AttachThreadInput(me, ui, False)
+
+
+def real_input(layout, what):
+    """Windows only (carpa, 1 Dec 2026): Shift and the mouse as Windows gives them, in a window with the
+    focus, where a tab pressed gives its page the keys. Shift pressed once the carried tab rests on
+    another, the pointer still: let go, the two side by side."""
+    names = [f"real{layout}{i}" for i in range(2)]
+    for nm in names:
+        b.cmd("tab.open", url=f"{BASE}/?n={nm}", foreground=True)
+    b.wait_for(lambda: all(tab(nm) for nm in names), what="two tabs")
+    X, Y = (tab(nm)["id"] for nm in names)
+    b.cmd("tab.select", id=X)
+    b.call({"do": "pages.appFocus", "focused": True})
+    time.sleep(0.8)
+    a, z = centre(sel(Y, layout)), centre(sel(X, layout))
+    plan = [("d", *a)] + [("m", a[0] + (z[0] - a[0]) * i / 12, a[1] + (z[1] - a[1]) * i / 12) for i in range(1, 13)]
+    plan += [("w", 0.3), ("S", True), ("w", 0.4), ("u", *z), ("S", False)]
+    native(plan)
+    s = None
+    try:
+        s = b.wait_for(lambda: split_of(X), within=4, what="the split")
+    except AssertionError:
+        pass
+    t.ok(bool(s) and s["tabs"] == [X, Y], f"{what}: Windows' own mouse and Shift, Shift pressed with the pointer at rest: split ({s and s['tabs'] == [X, Y]})")
+    b.call({"do": "pages.appFocus", "focused": False})
     for nm in names:
         b.cmd("tab.close", id=tab(nm)["id"])
     time.sleep(0.6)
@@ -326,10 +421,19 @@ def main():
         t.ok(tab("a") and tab("b"), "the others stay")
 
         shift_tests("side")
+        if b.IS_WIN:
+            real_input("side", "column")
         b.cmd("settings.set", id="tabs.layout", value="top")
         b.wait_for(lambda: b.ui("!!document.querySelector('.tabbar')"), within=5, what="the strip")
         time.sleep(0.8)
         shift_tests("top")
+        if b.IS_WIN:
+            real_input("top", "strip")
+            b.cmd("settings.set", id="tabs.compact", value=True)
+            time.sleep(0.6)
+            real_input("top", "strip, Shorter tab bar")
+            b.cmd("settings.set", id="tabs.compact", value=False)
+            time.sleep(0.6)
         strip_band()
         strip_edit()
         settings_note()

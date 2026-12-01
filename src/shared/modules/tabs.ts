@@ -20,6 +20,9 @@ declare module '../commands' {
     'tab.closeMany': { ids: ID[] }
     /** ⌘-click, ⇧-click on a tab (§3.18). */
     'tab.pick': { id: ID; mode: 'toggle' | 'range' | 'addRange' | 'clear' }
+    /** A tab carried (§4.22, §8.17): the view the carry runs in takes the keys until it lands, so
+     * Shift and Escape reach it; the press had given them to the page (tabs/focus.ts). */
+    'tab.carryKeys': { overlay?: boolean }
     /** ⌘1-⌘9 (§3.22): 1-8 a place, 9 the last. */
     'tab.nth': { n: number }
     /** ⇧⌘] ⇧⌘[ (§3.24). */

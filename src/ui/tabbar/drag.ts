@@ -42,6 +42,8 @@ let held: {
   to: number | null
   /** What a press with Ctrl or Shift does, kept for the button up unless a carry starts. */
   after: (() => void) | null
+  /** The keys asked for the carry (tab.carryKeys): given back to the page once it lands. */
+  keys: boolean
 } | null = null
 
 /** A press on a tab of the strip that can be carried (not a pin). */
@@ -50,7 +52,7 @@ export function press(e: PointerEvent, id: string, after: (() => void) | null): 
   held = {
     id, el: e.currentTarget as HTMLElement, x0: e.clientX, y0: e.clientY, pointer: e.pointerId, carrying: false,
     shift: e.shiftKey, last: { x: e.clientX, y: e.clientY }, cameFrom: state.activeID ?? null, broughtBack: false,
-    split: null, onto: null, to: null, after,
+    split: null, onto: null, to: null, after, keys: false,
   }
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
@@ -76,6 +78,10 @@ function follow(): void {
     held.carrying = true
     try { held.el.setPointerCapture(held.pointer) } catch { /* a synthetic pointer */ }
     document.documentElement.classList.add('carrying')
+    // The press gave the page the keys (a tab pressed comes to the front): the carry takes them,
+    // so Shift with the pointer at rest marks a tab and Escape puts it back (tabs/focus.ts).
+    held.keys = true
+    void cmd({ do: 'tab.carryKeys', overlay: window.search?.root === 'overlay' })
   }
   const tab = state.tabs.find(t => t.id === held!.id)
   if (!tab) { end(); return }
@@ -188,7 +194,11 @@ function slotAt(tab: TabView, drawn: Rect[], x: number): { to: number; mark: { i
 
 // letting go
 
-function onUp(): void {
+function onUp(e: PointerEvent): void {
+  if (!held) return
+  // The release says whether Shift is down and where the pointer is: that decides, whatever was
+  // heard before (Shift may have come with the pointer at rest and its key gone to the page).
+  if (held.carrying && e.pointerId === held.pointer) { held.shift = e.shiftKey; held.last = { x: e.clientX, y: e.clientY }; follow() }
   if (!held) return
   const h = held
   end()
@@ -214,6 +224,8 @@ function onKey(e: KeyboardEvent): void {
 
 function end(): void {
   if (held?.split) void cmd({ do: 'split.dropHint', hint: null })
+  // The keys back to the page in front, after what the release asks (onUp sends it first).
+  if (held?.keys) queueMicrotask(() => void cmd({ do: 'window.focusPage' }))
   held = null
   window.removeEventListener('pointermove', onMove)
   window.removeEventListener('pointerup', onUp)
