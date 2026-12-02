@@ -98,6 +98,15 @@ async function answer(req: BenchRequest): Promise<BenchReply> {
       const button = req.button ?? 'left', clickCount = req.clicks ?? 1
       // Keys held for the click (Ctrl-click, Shift-click): names as sendInputEvent has them.
       const modifiers = ((req as { modifiers?: unknown }).modifiers ?? []) as Electron.InputEvent['modifiers']
+      // phase 'wheel': notches of a mouse wheel (deltaY -120 each, down), or
+      // a touchpad's precise deltas, at that point (the field's list in the overlay).
+      if (req.phase === 'wheel') {
+        const { deltaY = -120, precise = false } = req
+        v.webContents.sendInputEvent({ type: 'mouseMove', ...at, modifiers })
+        v.webContents.sendInputEvent({ type: 'mouseWheel', ...at, deltaX: 0, deltaY: Number(deltaY), wheelTicksX: 0,
+          wheelTicksY: precise ? 0 : Math.sign(Number(deltaY)), hasPreciseScrollingDeltas: !!precise, canScroll: true, modifiers } as Electron.MouseWheelInputEvent)
+        return { ok: true }
+      }
       // phase 'move': the pointer moved with the button still held (a drag).
       if ((req as { phase?: string }).phase === 'move') {
         v.webContents.sendInputEvent({ type: 'mouseMove', ...at, modifiers: [...(modifiers ?? []), 'leftbuttondown'] })

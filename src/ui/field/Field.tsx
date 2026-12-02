@@ -193,6 +193,20 @@ export function Field(p: { place: 'page' | 'overlay' | 'line' }) {
   )
 }
 
+/** A row: 9 above and below a line of 16 (field.css .field-row). */
+const ROW_HEIGHT = 34
+
+/** Scrolls a row's list just enough to show the row, padding and all; never
+ * the page round it (scrollIntoView would move the overlay's own page). */
+function keepInView(row: HTMLElement | undefined): void {
+  const list = row?.parentElement
+  if (!row || !list || list.scrollHeight <= list.clientHeight) return
+  const pad = parseFloat(getComputedStyle(list).paddingTop) || 0
+  const top = row.offsetTop - pad, bottom = row.offsetTop + row.offsetHeight + pad
+  if (top < list.scrollTop) list.scrollTop = top
+  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight
+}
+
 /** Whether there is anything to list under the field. */
 export const listShown = () => state.field.suggestions.length > 0 || !!state.field.offer || !!state.field.note
 
@@ -200,8 +214,28 @@ export const listShown = () => state.field.suggestions.length > 0 || !!state.fie
  * ⌘K's quiet line. `class`: a list that isn't hung from a field. */
 export function FieldList(p: { class?: string }) {
   const f = () => state.field
+  let list!: HTMLDivElement
+  // Hung under a field, the list stops 8 short of the bottom of what holds
+  // it (the empty tab, the veil over a page) and scrolls inside: up to 14
+  // rows of 34 ran past a small window's bottom, out of reach. A list in a
+  // panel of its own (the address line's) is held by its panel, in CSS.
+  const fit = () => {
+    if (p.class || !list?.isConnected) return
+    const floor = list.closest('.empty-page, .field-veil')?.getBoundingClientRect().bottom ?? innerHeight
+    const room = Math.floor(Math.min(floor, innerHeight) - list.getBoundingClientRect().top - 8)
+    list.style.setProperty('--list-room', `${Math.max(ROW_HEIGHT + 12, room)}px`)
+  }
+  onMount(() => {
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(list.closest('.empty-page, .field-veil') ?? document.documentElement)
+    addEventListener('resize', fit)
+    onCleanup(() => { watch.disconnect(); removeEventListener('resize', fit) })
+  })
+  // New words, new rows: the list starts again from its top.
+  createEffect(on(() => f().suggestions, () => { if (list) list.scrollTop = 0; fit() }, { defer: true }))
   return (
-    <div class={p.class ? `field-list ${p.class}` : 'field-list'} role="listbox">
+    <div ref={list} class={p.class ? `field-list ${p.class}` : 'field-list'} role="listbox">
       <Show when={f().offer}>{site => (
         <div class="field-row field-offer" aria-label={`Search ${site().name}, press Tab`}
           onPointerDown={e => e.preventDefault()} onClick={() => void cmd({ do: 'field.lock' })}>
@@ -223,8 +257,11 @@ export function FieldList(p: { class?: string }) {
  * words, a clock for words searched before, ⌘ for a command. */
 /** One row of a list of places (Omnibox.Row), under the field or the tab. */
 export function OfferRow(p: { s: Suggestion; picked: boolean; take: () => void }) {
+  let row!: HTMLDivElement
+  // Walked to with the arrows past the list's edge: the list scrolls to it.
+  createEffect(() => { if (p.picked) queueMicrotask(() => keepInView(row)) })
   return (
-    <div class="field-row" classList={{ picked: p.picked }} role="option" aria-selected={p.picked}
+    <div ref={row} class="field-row" classList={{ picked: p.picked }} role="option" aria-selected={p.picked}
       onPointerDown={e => e.preventDefault()} onClick={() => p.take()}>
       <span class="field-icon"><RowIcon s={p.s} /></span>
       <span class="field-key">{keyOf(p.s)}</span>

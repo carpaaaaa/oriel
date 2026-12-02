@@ -129,6 +129,12 @@
 
 /* oriel://history (Recall.swift, a Plate in a tab: title 22 semibold, 44
    above and 20 below, 22 at the sides, a 600 px column) */
+/* The page itself scrolls, as a site does: the wheel, a touchpad, the
+   scrollbar at the window's edge and the keys (Page Down, End, Space) all
+   move it. app.css holds Oriel's surfaces still (html, body and #root at
+   100%, overflow hidden) and the list had no box of its own, so past the
+   first screen nothing could be reached. */
+html:has(.hp), html:has(.hp) body, html:has(.hp) #root { height: auto; overflow: visible; }
 .hp { max-width: 600px; margin: 0 auto; padding: 44px 22px 22px; font: 400 var(--fs-body)/1.25 var(--font-ui); color: var(--ink); display: flex; flex-direction: column; gap: 14px; }
 .hp-title { margin: 0 0 6px; font-size: var(--fs-page-title); font-weight: 600; }
 .hp-hunt { font: inherit; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--wash); color: var(--ink); outline: none; }

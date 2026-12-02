@@ -51,6 +51,12 @@ jobs:
       - name: Data, history and bookmarks
         if: always()
         run: python test/data_places.py
+      - name: "History with hundreds of pages scrolls to the last one (wheel, touchpad, keys, scrollbar)"
+        if: always()
+        run: python test/data_history_scroll.py
+      - name: "The places under the field fit a small window and scroll"
+        if: always()
+        run: python test/field_list_scroll.py
       - name: Data, passwords in pages
         if: always()
         run: python test/data_fill.py
