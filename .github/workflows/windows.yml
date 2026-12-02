@@ -116,6 +116,9 @@ jobs:
       - name: A tab carried onto the page splits it; the divider; the X on picked tabs
         if: always()
         run: python test/split_drop.py
+      - name: "Split View with Shift: a tab in a group, in a split, out of one, never a pin; column left, right, top"
+        if: always()
+        run: python test/split_shift_cases.py
       - name: Maximize, full screen and back, Restore Down; the size windows.json keeps
         if: always()
         run: python test/window_restore_full.py
