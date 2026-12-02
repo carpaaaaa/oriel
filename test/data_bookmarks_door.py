@@ -125,11 +125,15 @@ def fold(on):
 
 def filled(name):
     """Folded away: no band, the page fills the window to its edges (chrome/Chrome.tsx `fill`); the
-    window's buttons and the bookmark button come down at the top."""
+    window's buttons and the bookmark button come down at the top. A window that can be resized
+    keeps the grips just inside its edges (0.1.39, test/window_hides_edges.py): the page stops
+    that short of each edge."""
     m = json.loads(b.ui("JSON.stringify((() => { const c = document.querySelector('.window > .card'); const r = c.getBoundingClientRect(); const w = document.querySelector('.window').getBoundingClientRect();"
                         " return { fill: !!document.querySelector('.window.fill'), x: r.x - w.x, y: r.y - w.y, right: w.right - r.right, bottom: w.bottom - r.bottom, band: !!([...document.querySelectorAll('.window > .caption-buttons')].find(e => e.getBoundingClientRect().width > 0)) } })())"))
-    t.ok(m["fill"] and abs(m["x"]) < 1 and abs(m["y"]) < 1 and abs(m["right"]) < 1 and abs(m["bottom"]) < 1 and not m["band"],
-         f"{name}: the page fills the window, no band above it ({m})")
+    f = b.call({"do": "window.frame"})["frame"]
+    rim = f["grip"]["inside"] if f["kind"] == "drawn" and f["state"] in ("free", "snapped") else 0
+    t.ok(m["fill"] and all(abs(m[k] - rim) < 1 for k in ("x", "y", "right", "bottom")) and not m["band"],
+         f"{name}: the page fills the window, no band above it, {rim} short of its edges ({m})")
 
 
 def layout(value, settle_for=".window"):
@@ -267,8 +271,10 @@ def roots():
 open_list()
 t.ok(titles() == ["Alpha", "Beta", "Work", "Epsilon"], f"the list: Alpha, Beta, Work, Epsilon ({titles()})")
 m = right_click("Beta")
-t.ok(m and m["labels"] == ["Open", "Open in New Tab", "Rename…", "Move to", "Remove"] and m["seps"] == 2,
-     f"a right click on a bookmark: Open and Open in New Tab (Oriel's own), then Rename…, Move to, then Remove, as the Mac's list (BookmarkOutline.Row) ({m})")
+# Show on New Tab with the bookmarks on a new tab (home.grid, on by default since 0.1.34).
+grid = ["Show on New Tab"] if b.state()["prefs"].get("home.grid") else []
+t.ok(m and m["labels"] == ["Open", "Open in New Tab", "Rename…", "Move to", *grid, "Remove"] and m["seps"] == 2,
+     f"a right click on a bookmark: Open and Open in New Tab (Oriel's own), then Rename…, Move to,{' Show on New Tab,' if grid else ''} then Remove, as the Mac's list (BookmarkOutline.Row) ({m})")
 t.ok(m and m["inside"] and m["card"] and m["menued"] == "Beta" and overlay_name() == "data.bookmarks",
      f"over the list, which stays, its row washed; the menu whole inside the window, its shadow too ({m})")
 reg = b.call({"do": "window.edges"}).get("region")
