@@ -8,7 +8,7 @@
 // asking is given.
 
 import { openCompose } from '../tabs/pagelinks'
-import type { Session, WebContents } from 'electron'
+import { ipcMain, type Session, type WebContents } from 'electron'
 import type { ID } from '../../shared/state'
 import type { PermissionAsk, PermissionKind, SavedPermission } from '../../shared/modules/settings'
 import { model } from '../model/model'
@@ -308,6 +308,34 @@ function check(wc: WebContents | null, permission: string, origin: string, detai
   if (permission === 'pointerLock') return true
   return false
 }
+
+/** Whether a frame would still be asked for this permission, by request()'s
+ * own rules: nothing kept for its site, or a private tab (which keeps
+ * nothing). The page's preload (preload/page/permits.ts) reads such a
+ * permission as "prompt", as Chrome does: Electron says "denied" for every
+ * permission check() doesn't grant, and sites that look before asking
+ * (Discord, Zoom, Meet) never asked. */
+export function stillAsks(wc: WebContents, frame: Electron.WebFrameMain | null | undefined, name: string): boolean {
+  if (isInternal(wc.getURL())) return false
+  const tab = tabOfContents(wc)
+  const record = tab ? model.tabs.get(tab) : undefined
+  if (!record) return false
+  const shy = !!record.shy
+  const top = !frame || frame === wc.mainFrame
+  const site = frame && frame.origin && frame.origin !== 'null' ? originOf(frame.origin) : originOf(frame?.url ?? wc.getURL())
+  if (!site) return false
+  if (name === 'camera' || name === 'microphone') return shy || mediaDecision(name, site) === null
+  // Only the page's own origin is asked for these, never a frame's (request()).
+  if (name === 'geolocation') return top && (shy || choice('location', site) === 'ask')
+  if (name === 'notifications') return top && !shy && !!model.pref<boolean>('notifications.ask') && choice('notifications', site) === 'ask'
+  return false
+}
+
+ipcMain.on('settings:permission-open', (event, name: unknown) => {
+  let open = false
+  try { open = stillAsks(event.sender, event.senderFrame, String(name ?? '')) } catch {}
+  event.returnValue = open
+})
 
 function guard(s: Session): void {
   s.setPermissionRequestHandler((wc, permission, callback, details) => request(wc, permission, callback, details as never))
