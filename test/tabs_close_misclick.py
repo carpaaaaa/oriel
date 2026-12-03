@@ -70,6 +70,9 @@ def os_move(x, y):
     sx, sy = screen(x, y)
     vx, vy = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)
     vw, vh = user32.GetSystemMetrics(78), user32.GetSystemMetrics(79)
+    # Windows keeps the pointer on the screen: a point past its edge would land elsewhere.
+    if not (vx <= sx < vx + vw and vy <= sy < vy + vh):
+        t.ok(False, f"the point ({x:.0f}, {y:.0f}) of the window is on the screen ({sx:.0f}, {sy:.0f} of {vx}, {vy}, {vw} x {vh})")
     user32.mouse_event(0x1 | 0x8000 | 0x4000, int((sx - vx) * 65535 / max(1, vw - 1)), int((sy - vy) * 65535 / max(1, vh - 1)), 0, 0)
     user32.SetCursorPos(int(sx), int(sy))
 
@@ -168,7 +171,7 @@ def cross(kind, i):
 def under(x, y):
     """The tab under (x, y), and whether its cross is there."""
     return k.js(f"const e = document.elementFromPoint({x}, {y}); const r = e && e.closest('.row[data-tab], .strip-tab[data-tab]'); if (!r) return null;"
-                " const x = r.querySelector('.x, .strip-x'); return { id: r.dataset.tab, shown: !!x && getComputedStyle(x).display !== 'none',"
+                " const x = r.querySelector('.x, .strip-x'); return { id: r.dataset.tab, shown: !!x && getComputedStyle(x).display !== 'none', on: !!e.closest('.x, .strip-x'),"
                 " came: (window.__came || {})[r.dataset.tab] ?? null, now: performance.now() }")
 
 
@@ -278,8 +281,9 @@ def in_a_row(kind, where, first):
     time.sleep(DWELL + 0.25)
     closed = []
     for n in range(3):
-        # A tab still open and not closed already (one on its way out may still be drawn).
-        u = settle(lambda: (lambda g: g if g and g["shown"] and g["id"] not in closed and tab(g["id"]) else None)(under(x, y)), within=3)
+        # A tab still open and not closed already (one on its way out may still be drawn),
+        # come to rest with its cross under the pointer (slow machines slide slowly).
+        u = settle(lambda: (lambda g: g if g and g["shown"] and g["on"] and g["id"] not in closed and tab(g["id"]) else None)(under(x, y)), within=4)
         if not u:
             t.ok(False, f"{where}: close {n + 1} in a row: a cross under the still pointer ({under(x, y)})")
             return
@@ -287,6 +291,7 @@ def in_a_row(kind, where, first):
             # Seen coming (or, with no enter at all, shown only by the run).
             quick = u["came"] is not None and u["now"] - u["came"] < DWELL * 1000 * 0.9
             t.ok(quick or u["came"] is None, f"{where}: the tab that slid under the pointer has its cross without the wait ({round(u['now'] - u['came']) if u['came'] else 'no enter'} ms after it came)")
+        k.js("window.__came = {}; return 1")
         press(x, y)
         if wait_tab_gone(u["id"], "closed"):
             closed.append(u["id"])
@@ -326,6 +331,8 @@ def run_ends(where, first):
         t.ok(False, f"{where}: the first close, near the edge")
         return
     u = settle(lambda: (lambda g: g if g and g["shown"] and tab(g["id"]) else None)(under(x, y)), within=3)
+    if u:
+        settle(lambda: abs(rect("col", u["id"])["y"] - r["y"]) < 0.5, within=3)
     hover(x, y + 4)
     v = under(x, y + 4)
     t.ok(u and v and v["id"] != u["id"] and not v["shown"],
@@ -532,7 +539,9 @@ b.use("tabs-close-misclick")
 b.launch(*k.FRAMES, env={"SEARCH_LOOK": "light"})
 time.sleep(0.8)
 WID = b.call({"do": "tabs.state"})["windows"][0]["id"]
-b.call({"do": "window.place", "x": 120, "y": 80, "width": 1100, "height": 760})
+work = b.call({"do": "window.frame", "window": WID})["frame"]["workArea"]
+b.call({"do": "window.place", "visual": True, "x": work["x"] + 30, "y": work["y"] + 20,
+        "width": min(1100, work["width"] - 60), "height": min(760, work["height"] - 40)})
 time.sleep(0.6)
 if REAL:
     b.call({"do": "window.top", "on": True})
