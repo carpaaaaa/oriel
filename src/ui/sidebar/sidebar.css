@@ -128,7 +128,9 @@
 @media (prefers-reduced-motion: reduce) { .reading { transition: none; } }
 .row .body { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
 .row.status .body { padding-right: 7px; }
-.row.closable:not(.status):hover .body {
+/* .cross: its cross may show (Row.tsx, cross.ts); the fade, the ring hidden
+   and the speaker moved aside only with the cross really there. */
+.row.cross:not(.status):hover .body {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 42px), transparent calc(100% - 26px));
   mask-image: linear-gradient(to right, #000 calc(100% - 42px), transparent calc(100% - 26px));
 }
@@ -161,16 +163,20 @@
 .mark.dim { opacity: .45; }
 
 .state { flex: none; width: var(--close); height: var(--close); display: grid; place-items: center; color: var(--muted); }
-.row.status:hover .state:has(.ring) { opacity: 0; }
-.row.status:hover .state:has(.speaker) { margin-right: 23px; }
+.row.status.cross:hover .state:has(.ring) { opacity: 0; }
+.row.status.cross:hover .state:has(.speaker) { margin-right: 23px; }
 .state .ring { opacity: .7; animation: spin var(--dur-ring) linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .speaker { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: background-color var(--dur-quick) var(--ease-quick); }
 .speaker:hover { background: var(--ink-close-disc); }
-.row .x { position: absolute; right: -0.5px; top: 0; bottom: 0; width: 30px; display: none; place-items: center; }
-.row:hover .x { display: grid; }
+/* Its reach 20 wide round the disc, which stays 7 from the end: Search's 30
+   took clicks meant for the tab (Oriel 0.1.41). */
+.row .x { position: absolute; right: 4.5px; top: 0; bottom: 0; width: 20px; display: none; place-items: center; }
+.row.cross:hover .x { display: grid; }
 .x .disc { width: var(--close); height: var(--close); border-radius: 50%; display: grid; place-items: center; background: var(--ink-close-disc); color: var(--muted); }
-.carrying .row .x, .carrying .row:hover .ground { display: none; }
+.carrying .row:hover .ground { display: none; }
+/* (over .row.cross:hover .x, more specific) */
+.carrying .row .x { display: none !important; }
 .rename { flex: 1; min-width: 0; height: 16px; font-size: var(--title); color: var(--ink); caret-color: var(--ink); }
 
 /* a group's heading (TabGroups.swift GroupHeading): 24, its name 12.5 medium */

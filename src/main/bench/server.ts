@@ -113,6 +113,8 @@ async function answer(req: BenchRequest): Promise<BenchReply> {
         return { ok: true }
       }
       v.webContents.sendInputEvent({ type: 'mouseMove', ...at, modifiers })
+      // phase 'hover': only the pointer moved there (a tab's cross waiting on it).
+      if (req.phase === 'hover') return { ok: true }
       // phase 'down' or 'up' alone: the button held (a tab giving under it), then let go.
       if (req.phase !== 'up') v.webContents.sendInputEvent({ type: 'mouseDown', ...at, button, clickCount, modifiers })
       if (req.phase !== 'down') v.webContents.sendInputEvent({ type: 'mouseUp', ...at, button, clickCount, modifiers })

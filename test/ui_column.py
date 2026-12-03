@@ -111,10 +111,11 @@ newtab = k.js("const e = document.querySelector('.quiet'); return [getComputedSt
 t.ok(k.same_colour(newtab[0], "rgba(0, 0, 0, 0.1309)") and newtab[1] == "New tab" and k.near(newtab[2], 28), f"New tab, faint, a row high: {newtab}")
 foot = k.wrect(".foot")
 t.ok(k.near(foot["h"], 36) and k.near(foot["y"] + foot["h"], k.rect(".window")["h"], tol=40), f"the foot 36 high at the bottom: {foot}")
-mask = k.js("return [...document.styleSheets].flatMap(s => { try { return [...s.cssRules] } catch { return [] } }).some(r => r.cssText.includes('.row.closable:not(.status):hover .body') && r.cssText.includes('calc(100% - 42px)') && r.cssText.includes('calc(100% - 26px)'))")
-t.ok(mask, "under the pointer the title fades under the cross: 16 of gradient, 26 clear")
+mask = k.js("return [...document.styleSheets].flatMap(s => { try { return [...s.cssRules] } catch { return [] } }).some(r => r.cssText.includes('.row.cross:not(.status):hover .body') && r.cssText.includes('calc(100% - 42px)') && r.cssText.includes('calc(100% - 26px)'))")
+t.ok(mask, "under the pointer, with the cross there, the title fades under it: 16 of gradient, 26 clear")
 x = k.js("return [...document.styleSheets].flatMap(s => { try { return [...s.cssRules] } catch { return [] } }).find(r => r.selectorText === '.row .x')?.cssText")
-t.ok(x and "width: 30px" in x and "right: -0.5px" in x, "the cross's reach 30 wide, its disc 7 from the end")
+# Oriel 0.1.41: 20 wide round the disc (Search's 30 took clicks meant for the tab), the disc still 7 from the end.
+t.ok(x and "width: 20px" in x and "right: 4.5px" in x, f"the cross's reach 20 wide, its disc 7 from the end: {x}")
 
 cal = k.js("const e = document.querySelector('.row .title'); const s = document.createElement('span'); s.style.cssText = 'position:absolute;white-space:nowrap';"
            " const c = getComputedStyle(e); for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'fontFeatureSettings']) s.style[k] = c[k]; document.body.appendChild(s);"

@@ -20,8 +20,9 @@ export type BenchRequest =
   /** Send a key to the focused page or interface, as a person would. */
   | { do: 'key'; key: string; modifiers?: string[]; window?: string; phase?: 'down' | 'up' }
   /** Move and press the mouse at a point of the window; 'wheel': notches of
-   * a wheel (deltaY, -120 a notch down) or a touchpad's precise deltas. */
-  | { do: 'mouse'; x: number; y: number; button?: 'left' | 'right' | 'middle'; clicks?: number; window?: string; phase?: 'down' | 'up' | 'move' | 'wheel'; deltaY?: number; precise?: boolean }
+   * a wheel (deltaY, -120 a notch down) or a touchpad's precise deltas;
+   * 'hover': the pointer moved there, no button. */
+  | { do: 'mouse'; x: number; y: number; button?: 'left' | 'right' | 'middle'; clicks?: number; window?: string; phase?: 'down' | 'up' | 'move' | 'wheel' | 'hover'; deltaY?: number; precise?: boolean }
   /** Wait until the main process has nothing pending. */
   | { do: 'settle' }
   | { do: 'quit' }

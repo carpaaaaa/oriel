@@ -2,7 +2,8 @@
 // §5.11-§5.18, studio/02 §4.2): 28 high (36 roomier), radius 9, the site's
 // mark 15 and the title 12.5 eight apart, 10 in from either side; under the
 // pointer a cross on a disc of 15, 7 from the end, the title fading out
-// under it (16 of gradient, 26 clear) rather than cut shorter.
+// under it (16 of gradient, 26 clear) rather than cut shorter. On a tab you
+// aren't on the cross waits for the pointer to stay (cross.ts, Oriel only).
 
 import { createEffect, createRoot, createSelector, createSignal, on, onMount, Show } from 'solid-js'
 import { state, cmd } from '../lib/store'
@@ -14,6 +15,7 @@ import { openMenu } from '../menus/open'
 import { tabMenu } from '../menus/build'
 import { press } from './drag'
 import { fadeBack } from './motion'
+import { crossWait, closedByCross } from './cross'
 import { TabField } from '../field/TabField'
 
 /** Icons asked of the data module, once per address (the 300 latest). */
@@ -108,6 +110,9 @@ export function Row(p: { tab: TabView; grouped?: boolean; pinned?: boolean; pair
   // Kept while the address is typed: the title fades as it was (below).
   const rest = () => (live() && !isEditing() ? restOf(t()) : null)
   let wasLive = false
+  // Its cross: at once on the tab you're on, after a wait on the others (cross.ts).
+  const wait = crossWait(() => t().id, live)
+  const crossed = () => closable() && !isEditing() && !addressing() && (wait.atOnce() || wait.waited())
 
   // The site comes in over the title as the tab becomes the one you're on.
   createEffect(on(() => !!rest(), (on, was) => {
@@ -166,11 +171,12 @@ export function Row(p: { tab: TabView; grouped?: boolean; pinned?: boolean; pair
   return (
     <div ref={el} class="row" data-tab={t().id}
       classList={{
-        live: live(), picked: picked(t().id), 'split-target': dropTarget() === `s:${t().id}`, status: status() && !addressing(), closable: closable() && !isEditing() && !addressing(),
+        live: live(), picked: picked(t().id), 'split-target': dropTarget() === `s:${t().id}`, status: status() && !addressing(), closable: closable() && !isEditing() && !addressing(), cross: crossed(),
         dim: dim(), 'put-away': putAway(), editing: isEditing() || addressing(), addressing: addressing(), 'at-rest': !!rest(), empty: t().empty,
         'in-pair': !!p.pair, 'pair-first': p.pair?.index === 0, 'pair-last': !!p.pair && p.pair.index === p.pair.count - 1, 'pair-live': !!p.pair?.live,
       }}
       data-pair={p.pair?.key}
+      onPointerEnter={wait.on.onPointerEnter} onPointerMove={wait.on.onPointerMove} onPointerLeave={wait.on.onPointerLeave}
       onPointerDown={onDown}
       onClick={onClick}
       onAuxClick={e => { if (e.button === 1) { e.preventDefault(); close() } }}
@@ -210,7 +216,7 @@ export function Row(p: { tab: TabView; grouped?: boolean; pinned?: boolean; pair
       <Show when={closable() && !isEditing() && !addressing()}>
         <button class="x" title={p.pinned || (putsAway() && !t().asleep) ? (p.pinned ? 'Put Down' : 'Put Away') : 'Close Tab'}
           onPointerDown={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); close() }}>
+          onClick={e => { e.stopPropagation(); closedByCross(e); close() }}>
           <span class="disc">{p.pinned || putsAway() ? <G.minus pt={8} weight="semibold" /> : <G.xmark pt={8} weight="semibold" />}</span>
         </button>
       </Show>

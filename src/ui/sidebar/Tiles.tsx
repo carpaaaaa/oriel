@@ -17,6 +17,7 @@ import { openMenu } from '../menus/open'
 import { tabMenu } from '../menus/build'
 import { arrive } from './motion'
 import { groupColour } from './Sidebar'
+import { CROSS_DWELL } from './cross'
 
 export function Tiles(p: { still: boolean; glidingTo: string | null }) {
   const blocks = () => parts()
@@ -36,10 +37,6 @@ export function Tiles(p: { still: boolean; glidingTo: string | null }) {
     </div>
   )
 }
-
-/** How long the pointer stays on the tab you're on before its cross shows
- * (SideIcons.swift IconTile.crossDwell, Search 1.0.22). */
-export const CROSS_DWELL = 500
 
 /** The tile's tooltip: its title, where its page is on every tile, whatever
  * Settings says of the address (AtRest always), then what a row would say

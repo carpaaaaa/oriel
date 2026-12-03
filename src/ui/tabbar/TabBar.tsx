@@ -17,6 +17,7 @@ import { G, Ring } from '../sidebar/glyphs'
 import { P, label, monogram, pinOf, picked, pickedAmongOthers, pref, restOf, pairSlot, type PairSlot } from '../sidebar/derive'
 import { Mark, RenameField, clickRenames } from '../sidebar/Row'
 import { CornerSpeaker, cornerSpeaks } from '../sidebar/Tiles'
+import { crossWait, closedByCross } from '../sidebar/cross'
 import { SpaceDot, SpaceButtons } from '../sidebar/Foot'
 import { Wash, groupColour } from '../sidebar/Sidebar'
 import { Chase, Springs, curve, keepLeaving, quietOn, stay, fadeBack, type Box } from '../sidebar/motion'
@@ -385,6 +386,11 @@ function StripTab(p: { tab: TabView; width: number; titled: boolean; gliding: bo
   const titled = held(() => !!p.leaving, () => p.titled)
   let wasAddressing = untrack(addressing)
   const glides = createMemo(() => { void p.width; const a = addressing(); const g = a !== wasAddressing; wasAddressing = a; return g })
+  // Its cross (cross.ts, Oriel only): with its title, at once on the tab you
+  // were on as the pointer came, after a wait on the others; down to its mark,
+  // where the cross covers it, only after the wait, as on a tile.
+  const wait = crossWait(() => t().id, live)
+  const crossed = () => (titled() ? wait.atOnce() || wait.waited() : live() && wait.waited())
   comeAndGo(() => el, p, 0.9)
   createEffect(on(addressing, (a, was) => { if (!a && was) fadeBack(el, ':scope > .mark, :scope > .strip-title') }))
   return (
@@ -395,10 +401,12 @@ function StripTab(p: { tab: TabView; width: number; titled: boolean; gliding: bo
       }}
       classList={{
         live: live() && !p.leaving, titled: titled() || addressing() || named(), addressing: addressing(), renaming: named(), picked: picked(t().id), gliding: p.gliding, 'put-away': !!p.grouped && t().asleep && !live(), loading: t().loading, leaving: !!p.leaving,
+        cross: crossed(),
         'split-target': dropTarget() === `s:${t().id}`, carried: lifted()?.id === t().id, faded: lifted()?.id === t().id && lifted()!.faded,
         'in-pair': !!p.pair, 'pair-first': p.pair?.index === 0, 'pair-last': !!p.pair && p.pair.index === p.pair.count - 1, 'pair-live': !!p.pair?.live,
       }}
       title={titled() ? undefined : label(t())}
+      onPointerEnter={wait.on.onPointerEnter} onPointerMove={wait.on.onPointerMove} onPointerLeave={wait.on.onPointerLeave}
       onPointerDown={press(t())}
       onAuxClick={e => { if (e.button === 1) void cmd({ do: 'tab.close', id: t().id }) }}
       onMouseDown={e => { if (e.button === 1) e.preventDefault() }}
@@ -435,6 +443,7 @@ function StripTab(p: { tab: TabView; width: number; titled: boolean; gliding: bo
         <button class="strip-x" title={p.grouped && !t().asleep ? 'Put Away' : 'Close Tab'} onPointerDown={e => e.stopPropagation()}
           onClick={e => {
             e.stopPropagation()
+            closedByCross(e)
             // Picked among others, its X closes all of them (§3.19).
             if (pickedAmongOthers(t().id)) void cmd({ do: 'tab.closeMany', ids: [...(state.picked ?? [])] })
             else { setHeldWidth(el.offsetWidth); void cmd({ do: 'tab.close', id: t().id }) }

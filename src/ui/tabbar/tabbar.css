@@ -60,13 +60,17 @@
 .strip-tab.put-away .strip-title, .strip-tab.put-away .mark { opacity: .45; }
 .strip-slot { flex: none; width: var(--close); height: var(--close); display: grid; place-items: center; color: var(--muted); }
 .strip-slot .ring { opacity: .7; animation: spin var(--dur-ring) linear infinite; }
-.strip-tab.loading:hover .strip-slot { opacity: 0; }
+/* .cross: its cross may show (TabBar.tsx, sidebar/cross.ts); the slot's ring
+   hidden, the speaker moved aside and the mark covered only with it there. */
+.strip-tab.loading.cross:hover .strip-slot { opacity: 0; }
 .strip-tab .speaker { flex: none; }
-.strip-tab:hover .speaker { margin-right: 8px; }
-.strip-x { position: absolute !important; right: 0; top: 0; width: 30px; height: 28px; display: none; place-items: center; }
-.strip-tab.titled:hover .strip-x { display: grid; }
-.strip-tab:not(.titled).live:hover .strip-x { display: grid; right: auto; left: 50%; transform: translateX(-50%); }
-.strip-tab:not(.titled).live:hover .mark { opacity: 0; }
+.strip-tab.cross:hover .speaker { margin-right: 8px; }
+/* Its reach 20 wide round the disc, which stays where it was: Search's 30
+   took clicks meant for the tab (Oriel 0.1.41). */
+.strip-x { position: absolute !important; right: 5px; top: 0; width: 20px; height: 28px; display: none; place-items: center; }
+.strip-tab.titled.cross:hover .strip-x { display: grid; }
+.strip-tab:not(.titled).live.cross:hover .strip-x { display: grid; right: auto; left: 50%; transform: translateX(-50%); }
+.strip-tab:not(.titled).live.cross:hover .mark { opacity: 0; }
 .strip-x .disc { width: var(--close); height: var(--close); border-radius: 50%; display: grid; place-items: center; background: var(--ink-close-disc); color: var(--muted); }
 
 /* A split across the top (studio/01 §8.29): its pages in one frame, 30 high

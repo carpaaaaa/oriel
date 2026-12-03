@@ -296,7 +296,8 @@ jobs:
             out/*.log
 
   # Ctrl+Tab and the switcher, the tab numbers and the number keys,
-  # with real keys, mouse and touch from Windows (test/real_switcher.py).
+  # with real keys, mouse and touch from Windows (test/real_switcher.py);
+  # tabs' crosses under a real pointer (test/tabs_close_misclick.py).
   keys:
     name: keys (${{ matrix.os }})
     strategy:
@@ -304,7 +305,7 @@ jobs:
       matrix:
         os: [windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -322,6 +323,13 @@ jobs:
           SHOTS_DIR: shots
           PYTHONUNBUFFERED: '1'
         run: python test/real_switcher.py
+      - name: A click meant to switch tabs never closes one (real input)
+        if: always()
+        timeout-minutes: 12
+        env:
+          SHOTS_DIR: shots
+          PYTHONUNBUFFERED: '1'
+        run: python test/tabs_close_misclick.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
