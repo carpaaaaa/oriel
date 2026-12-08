@@ -136,6 +136,55 @@ try:
             b.cmd("window.maximize")
     place()
 
+    # 3b. Reported on 4 Dec 2026 (Oriel 0.1.41): restored from maximized with the strip down, the strip
+    # stuck out of the window on both sides, as wide as the window with its clear margin round it.
+    # The strip (and the column out) follow the window as people see it, never its margin.
+    before = frame()["visual"]
+    b.cmd("window.maximize")
+    m = b.wait_for(lambda: (x := frame())["state"] == "maximized" and x, within=4, what="maximized again")
+    b.call({"do": "window.pointer", "x": m["visual"]["x"] + 400, "y": m["visual"]["y"] + 1})
+    b.wait_for(lambda: edges()["reveal"], what="the strip down, maximized")
+    # Restore Down from the strip: the pointer stays just over where the window comes back, so the strip stays down.
+    b.call({"do": "window.pointer", "x": before["x"] + 400, "y": before["y"] - 20})
+    b.cmd("window.maximize")
+    f = b.wait_for(lambda: (x := frame())["state"] == "free" and x, within=4, what="restored")
+    time.sleep(0.4)
+    B, V = f["bounds"], f["visual"]
+    want_x, want_w = V["x"] - B["x"], V["width"]
+
+    def strip_fits():
+        e = edges()
+        r = e["region"]
+        return e["reveal"] and abs(r["x"] - want_x) <= 1 and abs(r["width"] - want_w) <= 1 and r
+
+    fits = None
+    try:
+        fits = b.wait_for(strip_fits, within=2, what="the strip as wide as the window")
+    except AssertionError:
+        pass
+    t.ok(bool(fits), f"restored with the strip down: the strip as wide as the window, not its margin ({edges()['region']}, window at {want_x} wide {want_w})")
+    b.call({"do": "window.pointer"})
+    time.sleep(0.3)
+
+    # The column out over the page, maximized, then restored: it keeps to the window's height.
+    b.cmd("window.maximize")
+    m = b.wait_for(lambda: (x := frame())["state"] == "maximized" and x, within=4, what="maximized for the column")
+    b.call({"do": "window.pointer", "x": m["visual"]["x"] + 1, "y": m["visual"]["y"] + 300})
+    b.wait_for(lambda: (e := edges())["peek"] and e["region"]["width"] and e, what="the column out, maximized")
+    b.call({"do": "window.pointer", "x": before["x"] + 20, "y": before["y"] + 300})
+    b.cmd("window.maximize")
+    f = b.wait_for(lambda: (x := frame())["state"] == "free" and x, within=4, what="restored, column out")
+    time.sleep(0.4)
+    B, V = f["bounds"], f["visual"]
+    r = edges()["region"]
+    t.ok(edges()["peek"], "restored with the pointer over it, the column stays out")
+    if edges()["peek"]:
+        t.ok(abs(r["y"] - (V["y"] - B["y"])) <= 1 and r["height"] <= V["height"] + 1 and r["x"] >= V["x"] - B["x"] - 1,
+             f"restored with the column out: the column inside the window ({r}, window {V}, bounds {B})")
+    b.call({"do": "window.pointer"})
+    time.sleep(0.4)
+    place()
+
     # 4. The column out at the edge.
     f = frame()
     b.call({"do": "window.pointer", "x": f["visual"]["x"] + 1, "y": f["visual"]["y"] + 300})

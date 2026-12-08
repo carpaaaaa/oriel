@@ -91,6 +91,12 @@ function peekRegion(c: WindowController, v: Rect): Rect {
   return { x: x - content.x, y: v.y - content.y, width: w, height: v.height }
 }
 
+/** The strip with the window's buttons: across the window as people see it. */
+function revealRegion(c: WindowController, v: Rect): Rect {
+  const content = c.base.getContentBounds()
+  return { x: v.x - content.x, y: v.y - content.y, width: v.width, height: STRIP + 12 }
+}
+
 /** Going back takes the fold-in spring (0.13 / 1.0), Slide the column in and
  * out's ease-in 0.22, nothing with Reduce animations (Design.swift
  * Motion.folding); the overlay is let go once it has. */
@@ -106,7 +112,7 @@ function comeOut(c: WindowController, w: Watch, v: Rect): void {
   w.left = null
   w.arrived = null
   c.sendOverlay({ kind: 'fold' })
-  c.setOverlayRegion(peekRegion(c, v), false)
+  c.setOverlayRegion(peekRegion(c, v), false, () => peekRegion(c, c.frame.visual()))
 }
 
 function tickOne(c: WindowController, now: number, p: { x: number; y: number }): void {
@@ -134,9 +140,8 @@ function tickOne(c: WindowController, now: number, p: { x: number; y: number }):
     }
     if (atTop && overlayFree(layer(c)) && ours(c)) {
       w.left = null
-      const content = c.base.getContentBounds()
       c.sendOverlay({ kind: 'panel', name: REVEAL })
-      c.setOverlayRegion({ x: v.x - content.x, y: v.y - content.y, width: v.width, height: STRIP + 12 }, false)
+      c.setOverlayRegion(revealRegion(c, v), false, () => revealRegion(c, c.frame.visual()))
       return
     }
   } else if (revealed(c)) c.sendOverlay({ kind: 'none' })

@@ -270,6 +270,18 @@ export class WindowController {
     const was = this.laid, now = this.laidNow()
     this.laid = now
     if (!this.overlayRect || !was) return
+    // Laid out from the window as people see it (the strip with the buttons,
+    // the column out at the edge): placed again from it. Followed by shape,
+    // a strip as wide as a maximized window came back as wide as the restored
+    // window with its clear margin, sticking out on both sides (4 Dec 2026).
+    const placed = this.overlayPlacer?.()
+    if (placed && placed.width > 0 && placed.height > 0) {
+      if (placed.x !== this.overlayRect.x || placed.y !== this.overlayRect.y || placed.width !== this.overlayRect.width || placed.height !== this.overlayRect.height) {
+        this.overlayRect = placed
+        this.overlay.setBounds(placed)
+      }
+      return
+    }
     const same = was.width === now.width && was.height === now.height && was.seen.x === now.seen.x && was.seen.y === now.seen.y && was.seen.width === now.seen.width && was.seen.height === now.seen.height
     if (!same) { this.overlayRect = follow(this.overlayRect, was, now); this.overlay.setBounds(this.overlayRect) }
   }
@@ -563,7 +575,12 @@ export class WindowController {
     return [...this.shown].map(id => ({ id, rect: runtimes.get(id)?.view?.getBounds() })).filter((p): p is { id: ID; rect: Rect } => !!p.rect)
   }
 
-  setOverlayRegion(rect: Rect | null, focus = false): void {
+  /** Where the floating region goes for the window as it is now, when its
+   * owner can say (window/edges.ts); otherwise it follows by shape (follow). */
+  private overlayPlacer: (() => Rect) | null = null
+
+  setOverlayRegion(rect: Rect | null, focus = false, placer: (() => Rect) | null = null): void {
+    this.overlayPlacer = rect ? placer : null
     this.overlayRect = rect && rect.width > 0 && rect.height > 0 ? rect : null
     // Placed for the window as it is now.
     this.laid = this.laidNow()
