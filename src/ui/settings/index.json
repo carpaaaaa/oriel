@@ -830,7 +830,7 @@
    "group": "tablook",
    "icon": "textformat.size.larger",
    "title": "Roomier tabs",
-   "detail": "Taller rows and larger titles in the column",
+   "detail": "Taller tabs and larger titles, in the column and across the top",
    "keys": [
     "sidebar.roomy"
    ],

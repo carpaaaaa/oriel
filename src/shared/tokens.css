@@ -67,6 +67,9 @@
   /* misure */
   --strip: 52px;
   --strip-compact: 36px;
+  /* Roomier tabs across the top: 11 + 38 + 11, Shorter tab bar 3 + 38 + 3 (tabbar.css). */
+  --strip-roomy: 60px;
+  --strip-compact-roomy: 44px;
   --band: 30px;
   --lights-x: 26px;          /* centro del primo semaforo */
   --lights-gap: 23px;

@@ -29,6 +29,10 @@ import { AddressLine } from '../field/AddressLine'
 import { press as carryPress, lifted, stripMark } from './drag'
 
 const TAB = 186, MIN = 36, TITLED = 104, PIN = 30, PLUS = 30, HOLD = 40, GAP = 2, AFTER = 8
+/** Roomier tabs (sidebar.roomy) across the top too, where Search has them only in the column
+ * (asked by a user on 3 Dec 2026, carpa yes on 8 Dec): tabs of 36 in a band of 38, the column's
+ * titles of 14 and marks of 17, a little wider each, pins square to them. */
+const tabMax = () => (P.roomy() ? 210 : TAB), titledMin = () => (P.roomy() ? 118 : TITLED), pinSide = () => (P.roomy() ? 36 : PIN)
 
 /** What comes into the strip or goes from it, started together once the row
  * has its new widths (TabBar.swift:1081, :338): a tab scales from 0.9 at its
@@ -179,12 +183,12 @@ export function TabBar() {
     const names = groups().reduce((w, x) => w + measure(x.g.name) + 20, 0)
     // The line between pins and tabs: 1 and its margins, and the row's gap after it.
     const line = pins().length && (groups().length || loose().length) ? 3 + GAP : 0
-    const spend = pins().length * PIN + names + Math.max(0, pins().length + shown + groups().length - 1) * GAP + line + open.length * 8
-    const fit = Math.max(MIN, Math.min(TAB, (room - spend) / Math.max(1, shown)))
+    const spend = pins().length * pinSide() + names + Math.max(0, pins().length + shown + groups().length - 1) * GAP + line + open.length * 8
+    const fit = Math.max(MIN, Math.min(tabMax(), (room - spend) / Math.max(1, shown)))
     const kept = heldWidth()
     return kept === null ? fit : Math.min(kept, fit)
   })
-  const titled = () => each() >= TITLED
+  const titled = () => each() >= titledMin()
   // The room a tab's address may take (TabBar.swift:468: strip − lights − leading − 12).
   const fieldRoom = () => width() - controls() - lights() - (onLeft() ? nearW() : 0) - addressRoom() - 12
 
@@ -263,7 +267,7 @@ export function TabBar() {
   )
 
   return (
-    <header ref={bar} class="tabbar drag" data-tabs-ui="strip" classList={{ compact: pref('tabs.compact', false), contrast: P.contrast() }} style={{ '--controls': `${controls()}px` }}
+    <header ref={bar} class="tabbar drag" data-tabs-ui="strip" classList={{ compact: pref('tabs.compact', false), roomy: P.roomy(), contrast: P.contrast() }} style={{ '--controls': `${controls()}px` }}
       onPointerEnter={() => setInside(true)} onPointerLeave={() => { setInside(false); setHeldWidth(null) }}>
       <Wash />
       <div class="strip-band">
@@ -382,7 +386,7 @@ function StripTab(p: { tab: TabView; width: number; titled: boolean; gliding: bo
   }
   // Its name typed over in it: at least a whole tab's width, for the name.
   const named = () => renaming(t().id)
-  const width = held(() => !!p.leaving, () => (addressing() ? fits() : named() ? Math.max(p.width, Math.min(TAB, p.room ?? TAB)) : p.width))
+  const width = held(() => !!p.leaving, () => (addressing() ? fits() : named() ? Math.max(p.width, Math.min(tabMax(), p.room ?? tabMax())) : p.width))
   const titled = held(() => !!p.leaving, () => p.titled)
   let wasAddressing = untrack(addressing)
   const glides = createMemo(() => { void p.width; const a = addressing(); const g = a !== wasAddressing; wasAddressing = a; return g })
@@ -418,7 +422,7 @@ function StripTab(p: { tab: TabView; width: number; titled: boolean; gliding: bo
         </Show>
       </div>
       <Show when={stripMark()?.id === t().id}><span class="strip-drop" classList={{ after: stripMark()!.after }} /></Show>
-      <Show when={!t().empty}><Mark tab={{ ...t(), label: label(t()) }} size={15} /></Show>
+      <Show when={!t().empty}><Mark tab={{ ...t(), label: label(t()) }} size={P.roomy() ? 17 : 15} /></Show>
       <Show when={addressing()}><TabField /></Show>
       {/* A private tab (§2.35): the column's eye, here too. */}
       <Show when={t().shy && titled() && !addressing()}><G.eyeSlash pt={9} class="sign" /></Show>

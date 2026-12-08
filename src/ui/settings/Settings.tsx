@@ -51,7 +51,8 @@ function applies(id: string): boolean {
   switch (id) {
     case 'pages.dusk': return p('look') !== 'light'
     case 'inspector.dark': return p('look') !== 'dark'
-    case 'sidebar.roomy': case 'sidebar.player': case 'sidebar.doorsUp': case 'sidebar.foldButton': case 'sidebar.narrowIcons': return side && !icons
+    case 'sidebar.roomy': return !(side && icons)
+    case 'sidebar.player': case 'sidebar.doorsUp': case 'sidebar.foldButton': case 'sidebar.narrowIcons': return side && !icons
     case 'sidebar.hides': case 'sidebar.slides': case 'layout.cards': case 'pins.list': return side
     case 'layout.cardsFullScreen': return side && !!p('layout.cards')
     case 'address.width': return !!p('address.shown') && !side
@@ -90,7 +91,8 @@ function needs(id: string): string {
     case 'pages.dusk': return "Only while Oriel isn't set to Light"
     case 'inspector.dark': return "Only while Oriel isn't set to Dark"
     case 'toolbar.left': case 'tabs.compact': case 'address.width': return 'Only with the tabs across the top'
-    case 'sidebar.roomy': case 'sidebar.doorsUp': case 'sidebar.foldButton': case 'sidebar.narrowIcons': return 'Only with titles in the column'
+    case 'sidebar.roomy': return 'Only with titles in the column, or the tabs across the top'
+    case 'sidebar.doorsUp': case 'sidebar.foldButton': case 'sidebar.narrowIcons': return 'Only with titles in the column'
     case 'tabs.liquid': return 'Only with titles in the column, or the tabs across the top'
     case 'window.glass.clear': case 'window.glass.grain': return "With spaces on, in the space's menu › Colour…"
     case 'sidebar.foldIcons': return 'Only with the column down a side and not hidden until the edge'

@@ -20,13 +20,13 @@ import { TabBar } from '../tabbar/TabBar'
 import { CaptionButtons } from '../chrome/Buttons'
 import { capBand } from '../data/where'
 import { curve, Springs } from './motion'
-import { pref } from './derive'
+import { P, pref } from './derive'
 
 export function FoldLayer(p: { layer: OverlayLayer }) {
   let el!: HTMLDivElement
   const strip = () => state.sidebar.layout === 'top'
   const width = () => (state.sidebar.icons ? 52 : state.sidebar.width)
-  const height = () => (pref('tabs.compact', false) ? 36 : 52)
+  const height = () => (pref('tabs.compact', false) ? 36 : 52) + (P.roomy() ? 8 : 0)
   const r = () => (state.frame?.kind === 'drawn' && state.frame.state === 'free' ? 17.5 : 0)
   const corners = () => (strip() ? `${r()}px ${r()}px 0 0` : state.sidebar.side === 'right' ? `0 ${r()}px ${r()}px 0` : `${r()}px 0 0 ${r()}px`)
   const away = () => (strip() ? `translateY(${-height()}px)` : `translateX(${state.sidebar.side === 'right' ? width() : -width()}px)`)

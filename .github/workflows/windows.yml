@@ -81,6 +81,9 @@ jobs:
       - name: "The floating video's switch from the old choice"
         if: always()
         run: python test/settings_float_migrate.py
+      - name: "Roomier tabs across the top too"
+        if: always()
+        run: python test/tabs_roomy_top.py
       - name: "Always show the address bar"
         if: always()
         run: python test/ui_address_line.py

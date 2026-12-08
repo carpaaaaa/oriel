@@ -18,6 +18,15 @@
 /* Shorter tab bar (tabs.compact, Design.swift Metrics.strip): 36, the band 3 from the top */
 .tabbar.compact { height: var(--strip-compact); }
 .tabbar.compact .strip-band { top: 3px; }
+/* Roomier tabs across the top (sidebar.roomy, TabBar.tsx): tabs of 36 in a band of 38, the column's
+   title of 14, pins square to the tabs. */
+.tabbar.roomy { height: var(--strip-roomy); --tab-pin: 36px; --fs-tab: var(--fs-tab-roomy); }
+.tabbar.roomy .strip-band { height: 38px; }
+.tabbar.roomy.compact { height: var(--strip-compact-roomy); }
+.tabbar.roomy :is(.strip-tab, .strip-pin, .strip-group, .strip-group-name, .strip-x) { height: 36px; }
+.tabbar.roomy .strip-plus { height: 35px; }
+.tabbar.roomy .pin-line { height: 26px; }
+.tabbar.roomy .strip-group-name { font-size: var(--fs-tab-roomy); }
 .strip-band { position: absolute; left: 0; right: var(--controls, 0px); top: 11px; height: var(--band); display: flex; align-items: center; gap: var(--tab-gap); }
 .strip-lights { flex: none; height: 100%; }
 .strip-row { position: relative; flex: 0 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--tab-gap);

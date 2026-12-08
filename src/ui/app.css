@@ -129,6 +129,8 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 .caption-buttons.inline .close:hover .hl, .caption-buttons.inline .close:active .hl { background: var(--close-soft); }
 .blurred .caption-buttons.inline button:not(:hover) { opacity: .55; }
 .window.top.compact .caption-buttons.inline { top: 5px; }
+/* Roomier tabs across the top: on the taller strip's middle, as the tabs are. */
+.window.top.roomy .caption-buttons.inline { top: calc((var(--top) - var(--door)) / 2); }
 /* Classic: Windows' places, 46 × 40 in the corner; a rounded ground 4 in (in
    the window's corner 17.5 − 4 = 13.5); close in full red */
 .caption-buttons.classic button { width: var(--caption-width); height: var(--caption-height); }

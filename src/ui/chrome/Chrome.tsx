@@ -13,6 +13,7 @@ import { EDGES, gripDown, wireFrame } from './frame'
 import { Panes } from './Split'
 import { foldSlide } from './slide'
 import { capBand, cornerRight } from '../data/where'
+import { P } from '../sidebar/derive'
 import { BookmarksBar, barShown } from '../data/BookmarksBar'
 
 export function ChromeRoot() {
@@ -57,7 +58,7 @@ export function ChromeRoot() {
     onCleanup(() => { ro.disconnect(); window.removeEventListener('resize', measure); unwire() })
   })
   createEffect(() => {
-    void state.activeID; void activeTab()?.empty; void state.sidebar.width; void state.sidebar.folded; void state.sidebar.layout; void state.sidebar.side; void state.sidebar.icons; void state.prefs?.['tabs.compact']; void state.maximized
+    void state.activeID; void activeTab()?.empty; void state.sidebar.width; void state.sidebar.folded; void state.sidebar.layout; void state.sidebar.side; void state.sidebar.icons; void state.prefs?.['tabs.compact']; void P.roomy(); void state.maximized
     void state.frame?.state; void state.frame?.margin.top; void state.frame?.margin.left
     const s = split()
     if (s) { void s.sizes.join(); void s.tabs.join(); void state.tabs.length }
@@ -126,8 +127,8 @@ export function ChromeRoot() {
       {/* The window's own buttons don't keep the keys after a click, as
           the Mac's don't: the + kept them, and the next key (Escape, Tab)
           drew a focus ring around it beside the tab. */}
-      <div class="window on-frame" onMouseDown={e => { const btn = (e.target as HTMLElement).closest('button'); if (btn && btn.closest('.tabbar, .sidebar, .caption-buttons')) e.preventDefault() }} classList={{ curtained: !!state.curtain && state.curtain !== 'off', windows: state.chrome === 'windows', blurred: !state.focused, fill: fills(), line: loadingLine(), top: strip(), 'col-right': onRight(), compact: pref('tabs.compact'), 'btn-inline': ownButtons() && buttonStyle() === 'inline', [`room-${state.room?.side}`]: !!state.room, bm: barShown() }}
-        style={{ '--side': `${side()}px`, '--fold-shift': columnShift(), '--top': strip() ? (pref('tabs.compact') ? 'var(--strip-compact)' : 'var(--strip)') : undefined, '--room': `${state.room?.width ?? 0}px` }}>
+      <div class="window on-frame" onMouseDown={e => { const btn = (e.target as HTMLElement).closest('button'); if (btn && btn.closest('.tabbar, .sidebar, .caption-buttons')) e.preventDefault() }} classList={{ curtained: !!state.curtain && state.curtain !== 'off', windows: state.chrome === 'windows', blurred: !state.focused, fill: fills(), line: loadingLine(), top: strip(), 'col-right': onRight(), compact: pref('tabs.compact'), roomy: strip() && P.roomy(), 'btn-inline': ownButtons() && buttonStyle() === 'inline', [`room-${state.room?.side}`]: !!state.room, bm: barShown() }}
+        style={{ '--side': `${side()}px`, '--fold-shift': columnShift(), '--top': strip() ? `var(--strip${pref('tabs.compact') ? '-compact' : ''}${P.roomy() ? '-roomy' : ''})` : undefined, '--room': `${state.room?.width ?? 0}px` }}>
         <Show when={!state.sidebar.folded || slide.out() !== null}>
           <Sidebar />
         </Show>

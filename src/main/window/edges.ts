@@ -75,8 +75,8 @@ function columnWidth(c: WindowController): number {
   return s.icons || (model.pref<boolean>('sidebar.narrowIcons') && model.pref<boolean>('sidebar.narrowed')) ? 52 : s.width
 }
 
-/** The strip's height out over the page: 52, 36 with Shorter tab bar. */
-const stripHeight = () => (model.pref<boolean>('tabs.compact') ? 36 : 52)
+/** The strip's height out over the page: 52, 36 with Shorter tab bar, 8 more with Roomier tabs. */
+const stripHeight = () => (model.pref<boolean>('tabs.compact') ? 36 : 52) + (model.pref<boolean>('sidebar.roomy') || model.pref<boolean>('tabs.roomier') ? 8 : 0)
 
 function peekRegion(c: WindowController, v: Rect): Rect {
   const content = c.base.getContentBounds()
