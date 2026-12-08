@@ -26,6 +26,32 @@ export interface PermissionAsk {
   shown: number
 }
 
+/** One device in the USB chooser. */
+export interface UsbChoice {
+  /** Electron's deviceId, what Connect sends back. */
+  id: string
+  /** Its product name, or its vendor and product ids. */
+  name: string
+}
+
+/** A page's navigator.usb.requestDevice(): the chooser over the page. */
+export interface UsbAsk {
+  id: string
+  tab: ID
+  host: string
+  devices: UsbChoice[]
+  /** When it came up (ms): clicks in the first half second don't count. */
+  shown: number
+}
+
+/** A USB device a site may use, as Settings › Privacy lists them. */
+export interface SavedUsbDevice {
+  origin: string
+  name: string
+  /** vendorId:productId:serialNumber, what Remove names. */
+  key: string
+}
+
 /** A saved answer, as Settings › Privacy lists them. */
 export interface SavedPermission {
   origin: string
@@ -91,6 +117,8 @@ export interface ShortcutsView {
 
 export interface SettingsState {
   asking: PermissionAsk | null
+  /** The USB device chooser in this window (settings/usb.ts). */
+  usb?: UsbAsk | null
   /** The downloads card floating by the button. */
   downloadsOpen: boolean
   /** Something is coming in, or the list holds something, or Always show. */
@@ -131,6 +159,10 @@ declare module '../commands' {
     'permission.list': None
     'permission.set': { origin: string; kind: PermissionKind; value: boolean | null }
     'permission.forget': None
+    // WebUSB: the chooser's answer, the devices sites may use
+    'usb.answer': { device: string | null }
+    'permission.usbList': None
+    'permission.usbRemove': { origin: string; key: string }
     // downloads (06 §3)
     'download.list': None
     'download.pause': { id: ID }

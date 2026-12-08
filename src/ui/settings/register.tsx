@@ -8,6 +8,7 @@ import { lazy } from 'solid-js'
 import { registerOutlet, registerPage, registerPanel } from '../lib/registry'
 import { DownloadsDoor, DownloadsFloat, DownloadsPage } from './Downloads'
 import { PermissionQuestion } from './Permission'
+import { UsbChooser } from './UsbChooser'
 import { UpdatePopup } from './UpdatePopup'
 import { DefaultOffer } from './DefaultOffer'
 import { StarAsk } from './StarAsk'
@@ -19,6 +20,7 @@ registerPage('settings', lazy(() => import('./Settings').then(m => ({ default: m
 registerPage('settings.shortcuts', lazy(() => import('./Shortcuts').then(m => ({ default: m.ShortcutsEditor }))))
 registerPage('downloads', DownloadsPage)
 registerPanel('settings.permission', PermissionQuestion)
+registerPanel('settings.usb', UsbChooser)
 registerPanel('settings.downloads', DownloadsFloat)
 registerPanel('settings.update', UpdatePopup)
 registerPanel('settings.default', DefaultOffer)
