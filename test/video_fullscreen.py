@@ -48,6 +48,21 @@ gdi32.GetDIBits.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, cty
 gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
 gdi32.DeleteDC.argtypes = [ctypes.c_void_p]
 
+user32.GetForegroundWindow.restype = ctypes.c_void_p
+user32.GetAncestor.restype = ctypes.c_void_p
+user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+
+
+def in_front(ours):
+    """Who has the keys: 'Oriel', or the other window's title (for a check that fails)."""
+    fg = user32.GetAncestor(user32.GetForegroundWindow(), 2)
+    if fg == ours:
+        return "Oriel"
+    buf = ctypes.create_unicode_buffer(200)
+    user32.GetWindowTextW(fg, buf, 200)
+    return f"another window: {buf.value!r}"
+
 # What the test machines put over everything: the first-run screen, a WSL install prompt (ARM).
 import subprocess
 subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force"], capture_output=True)
@@ -196,7 +211,7 @@ PLAYER = ("<style>body{margin:0;font:14px sans-serif}"
           ".v .go{right:8px;bottom:8px;width:110px;height:34px}"
           ".v .out{display:none;left:50%;top:50%;width:160px;height:60px;margin:-30px 0 0 -80px}"
           ".v:fullscreen .out{display:block}.v:fullscreen .go{display:none}</style>"
-          "<div class=v id=v><button class=go id=go onclick=\"document.getElementById('v').requestFullscreen()\">Full screen</button>"
+          "<div class=v id=v><button class=go id=go onclick=\"window.clicks=(window.clicks||0)+1;document.getElementById('v').requestFullscreen().catch(e=>window.refused=e.message)\">Full screen</button>"
           "<button class=out id=out onclick=\"document.exitFullscreen()\">Leave</button></div>")
 PAGE = ("<title>video</title><body style='margin:0;padding:20px;background:#fff'>" + PLAYER +
         "<iframe id=f allow='fullscreen' allowfullscreen style='display:block;margin-top:16px;width:380px;height:220px;border:0' srcdoc=\""
@@ -315,6 +330,9 @@ try:
                     click(*p, 0.2)
                     entered = settle(lambda: in_full(which), 4)
                     if not t.ok(entered, f"{tag}: a click on the player's button puts it in full screen"):
+                        doc = "document" if which == "page" else "document.getElementById('f').contentWindow"
+                        heard = b.ev(TAB, f"JSON.stringify([{doc}.clicks || 0, {doc}.refused || null])")
+                        print(f"       clicked at {p}: the player heard {heard} (clicks, refused); in front: {in_front(frame()['hwnd'])}")
                         continue
                     f = settle(page_covers_screen, 4)
                     if not t.ok(f, f"{tag}: the video alone over the whole screen (no strip, column or card)"):

@@ -36,6 +36,21 @@ user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
 user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
 user32.IsIconic.argtypes = [ctypes.c_void_p]
 
+user32.GetForegroundWindow.restype = ctypes.c_void_p
+user32.GetAncestor.restype = ctypes.c_void_p
+user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+
+
+def in_front(ours):
+    """Who has the keys: 'Oriel', or the other window's title (for a check that fails)."""
+    fg = user32.GetAncestor(user32.GetForegroundWindow(), 2)
+    if fg == ours:
+        return "Oriel"
+    buf = ctypes.create_unicode_buffer(200)
+    user32.GetWindowTextW(fg, buf, 200)
+    return f"another window: {buf.value!r}"
+
 # What the test machines put over everything: the first-run screen, a WSL install prompt (ARM).
 subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force"], capture_output=True)
 t = b.T()
@@ -254,7 +269,7 @@ def expect(where, want, rect=None):
     if not got:
         try:
             f = frame()
-            seen = f"{f['state']}, visual {f['visual']}, bounds {f['bounds']}, minimized {f['minimized']}"
+            seen = f"{f['state']}, visual {f['visual']}, bounds {f['bounds']}, minimized {f['minimized']}; in front: {in_front(f['hwnd'])}"
         except Exception as e:
             seen = str(e)
         t.ok(False, f"{where}: {want} as it should be (it is {seen})")
