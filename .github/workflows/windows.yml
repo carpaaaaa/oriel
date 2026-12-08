@@ -236,6 +236,9 @@ jobs:
       - name: Every resize of the window, full screen in and out every way (real input)
         if: always()
         run: python test/window_resize_all.py
+      - name: "Maximized with a taskbar that hides itself: no line under the window"
+        if: always()
+        run: python test/window_max_autohide.py
       - name: Frame (bench)
         if: always()
         env:

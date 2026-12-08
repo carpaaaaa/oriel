@@ -569,8 +569,12 @@ export class Frame {
     if (state !== 'maximized' && state !== 'fullScreen') return
     const m = w.monitorOf(this.hwnd)
     if (!m) return
-    const area = state === 'fullScreen' ? m.monitor : m.work
+    const area = { ...(state === 'fullScreen' ? m.monitor : m.work) }
     const c = w.clientRect(this.hwnd)
+    if (state === 'maximized' && this.fillTaskbarEdge(w, m, c)) return
+    // Reaching a hidden taskbar's edge is right (fillTaskbarEdge), never past the screen.
+    const bar = state === 'maximized' ? w.taskbar() : null
+    if (bar?.autoHide) area[bar.edge] = m.monitor[bar.edge]
     const past = Math.max(area.left - c.left, c.right - area.right, area.top - c.top, c.bottom - area.bottom)
     // DIP to pixel rounding at 125 or 150%: not past the screen.
     if (past <= 1) return
@@ -584,6 +588,32 @@ export class Frame {
       else if (this.zoomed()) { w.showAsync(this.hwnd, SW_RESTORE); w.showAsync(this.hwnd, SW_MAXIMIZE) }
     } else return
     setTimeout(() => this.checkFit(tries + 1), 200)
+  }
+
+  /** Maximized with a taskbar that hides itself: Chromium keeps the client
+   * area 2 px short of that edge (HWNDMessageHandler::OnNCCalcSize, so Windows
+   * doesn't take it for a full-screen app), and a window drawn transparent
+   * left a line there with whatever was behind it (reported on 4 Dec 2026,
+   * taskbar at the bottom, hidden). The window reaches that edge: carpa, 8 Dec
+   * 2026, the taskbar didn't come up over it anyway. Only on the hidden
+   * taskbar's edge and only a few pixels; the restored size is Windows' own. */
+  private fillTaskbarEdge(w: NonNullable<ReturnType<typeof win32>>, m: { monitor: { left: number; top: number; right: number; bottom: number }; work: { left: number; top: number; right: number; bottom: number } }, c: { left: number; top: number; right: number; bottom: number }): boolean {
+    if (!this.hwnd || this.kind !== 'drawn') return false
+    const bar = w.taskbar()
+    if (!bar?.autoHide) return false
+    const short = bar.edge === 'bottom' ? m.monitor.bottom - c.bottom : bar.edge === 'top' ? c.top - m.monitor.top
+      : bar.edge === 'left' ? c.left - m.monitor.left : m.monitor.right - c.right
+    if (short < 1 || short > 4) return false
+    const r = w.windowRect(this.hwnd)
+    const next = { ...r }
+    if (bar.edge === 'bottom') next.bottom += short
+    else if (bar.edge === 'top') next.top -= short
+    else if (bar.edge === 'left') next.left -= short
+    else next.right += short
+    this.fixes.push(`maximized ${short} short of the hidden taskbar's ${bar.edge} edge: window ${r.left},${r.top},${r.right},${r.bottom} reaches it`)
+    if (this.fixes.length > 20) this.fixes.shift()
+    w.setWindowRect(this.hwnd, next)
+    return true
   }
 
   /** In full screen the window covers its screen. */
