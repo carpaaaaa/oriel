@@ -92,13 +92,20 @@ def main():
         (b.folder() / "windows.json").write_text(json.dumps(rows), encoding="utf-8")
         b.use(WORLD, wipe=False)
         b.launch()
-        f = settle(lambda: frame()["state"] == "maximized" and frame(), "maximized at launch", within=10)
-        t.ok(f is not None, "comes back maximized")
+        # Maximized by its line once it shows (persistence/windows.ts). A
+        # window filling the work area already reads "maximized" before that
+        # (the default size clamped to a 1024x768 screen): Windows' own
+        # maximized state is waited for, or Restore Down came first and the
+        # line's maximize after it.
+        f = settle(lambda: (lambda g: g if g["state"] == "maximized" and g.get("zoomed", True) else None)(frame()), "maximized at launch", within=10)
+        t.ok(f is not None, f"comes back maximized ({frame().get('zoomed')})")
         b.cmd("window.maximize")
         f = settle(lambda: frame()["state"] == "free" and frame(), "restored", within=10)
         # A real window, not the empty rectangle: on a screen smaller than the
         # default size (a CI runner's 1024×768) Windows makes it smaller.
-        t.ok(f and f["visual"]["width"] >= 400 and f["visual"]["height"] >= 300, f"Restore Down: a real window ({f['visual'] if f else frame()['state']})")
+        if not t.ok(f and f["visual"]["width"] >= 400 and f["visual"]["height"] >= 300, f"Restore Down: a real window ({f['visual'] if f else frame()['state']})"):
+            g = frame()
+            print(f"       {g['state']}, zoomed {g.get('zoomed')}, bounds {g['bounds']}, work area {g['workArea']}, windowRect {g.get('windowRect')}")
     except Exception as error:
         import traceback
         traceback.print_exc()

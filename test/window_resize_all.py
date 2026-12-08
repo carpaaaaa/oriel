@@ -36,6 +36,21 @@ user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
 user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
 user32.IsIconic.argtypes = [ctypes.c_void_p]
 
+user32.GetForegroundWindow.restype = ctypes.c_void_p
+user32.GetAncestor.restype = ctypes.c_void_p
+user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+
+
+def in_front(ours):
+    """Who has the keys: 'Oriel', or the other window's title (for a check that fails)."""
+    fg = user32.GetAncestor(user32.GetForegroundWindow(), 2)
+    if fg == ours:
+        return "Oriel"
+    buf = ctypes.create_unicode_buffer(200)
+    user32.GetWindowTextW(fg, buf, 200)
+    return f"another window: {buf.value!r}"
+
 # What the test machines put over everything: the first-run screen, a WSL install prompt (ARM).
 subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process WWAHost, CloudExperienceHostBroker, UserOOBEBroker, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force"], capture_output=True)
 t = b.T()
@@ -254,7 +269,7 @@ def expect(where, want, rect=None):
     if not got:
         try:
             f = frame()
-            seen = f"{f['state']}, visual {f['visual']}, bounds {f['bounds']}, minimized {f['minimized']}"
+            seen = f"{f['state']}, visual {f['visual']}, bounds {f['bounds']}, minimized {f['minimized']}; in front: {in_front(f['hwnd'])}"
         except Exception as e:
             seen = str(e)
         t.ok(False, f"{where}: {want} as it should be (it is {seen})")
@@ -287,6 +302,15 @@ def button(name, root="chrome"):
     return px(ox + r["x"] + r["width"] / 2), px(oy + r["y"] + r["height"] / 2)
 
 
+def strip_down():
+    """The strip with Exit Full Screen down and at rest: it slides in from
+    above, and a button measured while it slides is measured too high (on
+    the ARM machine the click landed above it, run 48015162863)."""
+    up = settle(lambda: answer({"do": "window.edges", "window": WID})["reveal"], 4)
+    return up and settle(lambda: answer({"do": "ui", "root": "overlay", "window": WID,
+                                         "js": "(e => !!e && e.getAnimations().length === 0)(document.querySelector('.reveal-strip'))"}).get("value"), 3)
+
+
 def strip():
     v = frame()["visual"]
     return px(v["x"] + v["width"] - 240), px(v["y"] + 16)
@@ -303,12 +327,14 @@ def leave_full(way):
     elif way == "button":
         d = frame()["display"]
         move_to(px(d["x"] + d["width"] / 2), px(d["y"]) + 1)
-        up = settle(lambda: answer({"do": "window.edges", "window": WID})["reveal"], 4)
+        up = strip_down()
         p = button("maximize", "overlay") if up else None
         if not t.ok(p is not None, "the pointer at the top: the strip with Exit Full Screen comes down"):
             chord("f11")
             return
         click(*p, 0.8)
+        if settle(lambda: state_of() == "fullScreen", 0.1):
+            print(f"       (clicked Exit Full Screen at {p}; the strip {'still' if answer({'do': 'window.edges', 'window': WID})['reveal'] else 'no longer'} down)")
         move_to(px(d["x"] + d["width"] / 2), px(d["y"] + d["height"] / 2))
     else:  # the menu's command, as the app's own code asks
         b.cmd("window.fullScreen", window=WID, on=False)
@@ -413,7 +439,7 @@ try:
     expect("F11 before minimizing", "fullScreen")
     d = frame()["display"]
     move_to(px(d["x"] + d["width"] / 2), px(d["y"]) + 1)
-    if settle(lambda: answer({"do": "window.edges", "window": WID})["reveal"], 4):
+    if strip_down():
         click(*button("minimize", "overlay"), 1.0)
         healthy("minimized from full screen")
         t.ok(settle(lambda: frame()["minimized"], 4), "the strip's minimize: minimized")
@@ -541,6 +567,10 @@ try:
         click(*button("minimize"), 1.0)
         healthy(f"{base}, minimized")
         t.ok(settle(lambda: frame()["minimized"], 4), f"{base}: minimized")
+        # The interface measuring where the page goes while minimized (it does
+        # when the frame's state changes): once back, the page fits its card.
+        answer({"do": "ui", "js": "window.dispatchEvent(new Event('resize')), 1", "window": WID})
+        time.sleep(0.3)
         restore_minimized()
         expect(f"{base}, minimized and back", base)
         if base == "maximized":

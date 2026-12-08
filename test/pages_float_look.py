@@ -263,7 +263,10 @@ def main():
              {"type": "mouseUp", "x": int(r[0] + r[2] * 0.8), "y": y, "button": "left", "clickCount": 1})
         b.wait_for(lambda: abs(b.ev(tab, "document.querySelector('video').currentTime") - length * 0.8) < 3, within=5, what="the drag seeking")
         t.ok(True, "dragging along it follows the pointer (to four fifths)")
-        t.ok(abs(float(ctl("parseFloat(document.querySelector('.track i').style.width)")) - 80) < 6, "and the line shows where it is")
+        # The line keeps where the drag let go (a reading of the time taken
+        # before the seek used to land after it and pull the line back).
+        line = lambda: float(ctl("parseFloat(document.querySelector('.track i').style.width)"))
+        t.ok(abs(line() - 80) < 6, f"and the line shows where it is ({line():.1f}%)")
 
         print("- the way home")
         # Its tab in front again: a still of it takes the little window's place
@@ -276,10 +279,14 @@ def main():
         b.wait_for(lambda: b.window()["activeID"] == other, within=10, what="the other tab in front")
         time.sleep(0.6)
         t.ok(fl()["floating"] is not None, "another tab picked: it still floats")
+        # The landing before "the line along the foot" left a record like this one's
+        # will be, and the little window goes before the new still shows: only
+        # a flight with another number is this one.
+        before = (fl()["ghost"]["last"] or {}).get("n")
         b.cmd("tab.select", id=tab)
         b.wait_for(lambda: not fl()["floating"], within=5, what="landed")
         t.ok(b.window()["activeID"] == tab, "its tab in front")
-        b.wait_for(lambda: (fl()["ghost"]["last"] or {}).get("how") in ("landed", "faded"), within=5, what="the still home")
+        b.wait_for(lambda: (lambda l: l.get("n") != before and l.get("how") in ("landed", "faded"))(fl()["ghost"]["last"] or {}), within=5, what="the still home")
         home = fl()["ghost"]["last"]
         t.ok(home["how"] == "landed", f"its tab picked: a still flies home and lands ({home})")
         t.ok(all(abs(home["from"][k] - frm[k]) < 2 for k in ("x", "y", "width", "height")), f"from just where the little window was ({home['from']}, {frm})")
@@ -302,7 +309,7 @@ def main():
         b.wait_for(lambda: not fl()["floating"], within=5, what="landed")
         time.sleep(0.6)
         g = fl()["ghost"]
-        t.ok(all(g["last"].get(k) == home.get(k) for k in ("from", "to", "how")) and not g["visible"], f"with Reduce animations nothing flies: it is simply back ({g})")
+        t.ok(all(g["last"].get(k) == home.get(k) for k in ("n", "from", "to", "how")) and not g["visible"], f"with Reduce animations nothing flies: it is simply back ({g})")
         b.cmd("settings.set", id="motion.instant", value=False)
     except Exception as error:
         import traceback

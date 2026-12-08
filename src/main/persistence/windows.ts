@@ -9,6 +9,7 @@ import { model, type Placement } from '../model/model'
 import { frameString, parseFrame } from '../model/formats'
 import { controllerFor, type WindowController } from '../views/window'
 import { quietTests } from '../context'
+import { VISIBLE } from '../window/frame'
 
 /** Windows still to be maximized or put full screen when they show: until
  * then what they say about themselves isn't what their line says. */
@@ -71,6 +72,15 @@ function restore(c: WindowController): void {
   // window before 0.1.8: {{40, 30}, {-80, -80}}): the default place instead.
   if (want && want.width >= 100 && want.height >= 60) {
     c.base.setBounds(c.frame.boundsFor(onDisplays(want, p.display)))
+    c.frame.refresh()
+  } else if (p.frame) {
+    // Set as a free window's, margin included: left as created, a screen
+    // smaller than the default (1024x768) had it clamped to the work area,
+    // and Restore Down came back to a window filling it that reads as
+    // maximized (window_restore_full.py).
+    const work = screen.getDisplayMatching(c.base.getBounds()).workArea
+    const width = Math.min(VISIBLE.width, work.width), height = Math.min(VISIBLE.height, work.height)
+    c.base.setBounds(c.frame.boundsFor({ x: work.x + Math.round((work.width - width) / 2), y: work.y + Math.round((work.height - height) / 2), width, height }))
     c.frame.refresh()
   }
   if (!p.maximized && !p.fullScreen) return

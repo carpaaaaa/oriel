@@ -100,7 +100,8 @@ let flight = 0
 let rest: NodeJS.Timeout | null = null
 /** A video floats: the window stays made for its landing, however long it floats. */
 let wanted = false
-let lastFlight: { from: Rect; to: Rect | null; how: string; why?: string } | null = null
+// n tells one flight from the last (the bench: two landings alike read the same).
+let lastFlight: { n: number; from: Rect; to: Rect | null; how: string; why?: string } | null = null
 
 /** The window and its page, made ahead of time (when a video floats out), so
  * coming back never waits for them. */
@@ -156,7 +157,7 @@ export async function ghostShow(image: NativeImage, from: Rect, room: Rect, radi
   const src = 'data:image/jpeg;base64,' + image.toJPEG(88).toString('base64')
   const r = { x: from.x - origin.x, y: from.y - origin.y, w: from.width, h: from.height }
   if (!win.isVisible()) win.showInactive()
-  lastFlight = { from, to: null, how: 'shown' }
+  lastFlight = { n: id, from, to: null, how: 'shown' }
   const drawn = await run<boolean>(`put(${JSON.stringify(src)}, ${JSON.stringify(r)}, ${radius})`).catch(() => false)
   return drawn && id === flight
 }

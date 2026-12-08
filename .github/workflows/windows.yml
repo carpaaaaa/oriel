@@ -212,6 +212,9 @@ jobs:
         os: [windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    # Lines with the time they were said, to set beside the guard's log.
+    env:
+      PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -223,6 +226,15 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run build
+      # The runner's agent runs wsl.exe every 30 s; on the ARM image that
+      # brings WSL's install prompt in front of everything and real keys and
+      # clicks went to it. There the call ends quietly; any such window left is
+      # closed, and what was in front written down (test/runner_guard.py).
+      - name: Keep the runner's own prompts out of the way
+        shell: pwsh
+        run: |
+          python test/runner_guard.py --install
+          Start-Process -FilePath python -ArgumentList 'test/runner_guard.py' -WindowStyle Hidden
       - name: Screen
         continue-on-error: true
         shell: pwsh
@@ -296,6 +308,9 @@ jobs:
           FRAME_VARIANT: thick-emulated-max
           SEARCH_FRAME_MAX: emulated
         run: python test/window_os.py
+      - name: What the runner put in front (test/runner_guard.py)
+        if: always()
+        run: python test/runner_guard.py --print
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -326,6 +341,15 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run build
+      # The runner's agent runs wsl.exe every 30 s; on the ARM image that
+      # brings WSL's install prompt in front of everything and real keys and
+      # clicks went to it. There the call ends quietly; any such window left is
+      # closed, and what was in front written down (test/runner_guard.py).
+      - name: Keep the runner's own prompts out of the way
+        shell: pwsh
+        run: |
+          python test/runner_guard.py --install
+          Start-Process -FilePath python -ArgumentList 'test/runner_guard.py' -WindowStyle Hidden
       - name: Ctrl+Tab, tab numbers and number keys (real input)
         timeout-minutes: 9
         env:
@@ -339,6 +363,9 @@ jobs:
           SHOTS_DIR: shots
           PYTHONUNBUFFERED: '1'
         run: python test/tabs_close_misclick.py
+      - name: What the runner put in front (test/runner_guard.py)
+        if: always()
+        run: python test/runner_guard.py --print
       - uses: actions/upload-artifact@v4
         if: always()
         with:
