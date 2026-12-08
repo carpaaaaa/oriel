@@ -4,6 +4,7 @@
 import './internal'
 import './prefs'
 import './permissions'
+import './usb'
 import './downloads'
 import './updater'
 import './star'

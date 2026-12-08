@@ -176,6 +176,9 @@ jobs:
       - name: "A site that looks before it asks (Discord, Zoom) gets the camera and microphone question"
         if: always()
         run: python test/settings_permission_prompt.py
+      - name: WebUSB (NumWorks, Arduino) gets a device chooser
+        if: always()
+        run: python test/settings_usb.py
       - name: Writes that can't be cut in half
         if: always()
         run: python test/robust_writes.py

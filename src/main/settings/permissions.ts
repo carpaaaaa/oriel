@@ -90,9 +90,12 @@ export function saved(): SavedPermission[] {
   return [...out.values()].sort((a, b) => `${a.origin}|${suffix[a.kind]}`.localeCompare(`${b.origin}|${suffix[b.kind]}`))
 }
 
-/** Forget choices: every capture.* and nofloat.* key (Browser.forgetCaptureChoices). */
+/** Forget choices: every capture.* and nofloat.* key (Browser.forgetCaptureChoices),
+ * and the USB devices sites may use (usb.<origin>, usb.ts). */
 export function forgetPermissions(): void {
-  for (const key of Object.keys(model.prefs)) if (key.startsWith('capture.') || key.startsWith('nofloat.')) model.setPref(key, undefined)
+  for (const key of Object.keys(model.prefs)) {
+    if (key.startsWith('capture.') || key.startsWith('nofloat.') || (key.startsWith('usb.') && Array.isArray(model.prefs[key]))) model.setPref(key, undefined)
+  }
 }
 
 // asking
@@ -284,8 +287,9 @@ function request(wc: WebContents | null, permission: string, callback: (granted:
     return ask(tab, () => present(tab, { host: hostOf(site, record.url), wants: 'notifications', once: false, keeps: true, about: `${site}|notifications`, kind: 'notifications', origin: site, combined: false, decide: callback }), () => callback(false))
   }
   // display-capture waits for the screen question and picker (06 §2.6, P1);
-  // clipboard-read, MIDI, HID, USB, serial, idle detection, window
-  // management, local fonts, keyboard lock: WebKit offers none of them.
+  // clipboard-read, MIDI, HID, serial, idle detection, window management,
+  // local fonts, keyboard lock: WebKit offers none of them. USB isn't asked
+  // here: its chooser is usb.ts's (check() lets pages ask).
   callback(false)
 }
 
@@ -296,6 +300,9 @@ function hostOf(site: string, page: string): string {
 function check(wc: WebContents | null, permission: string, origin: string, details: Electron.PermissionCheckHandlerHandlerDetails): boolean {
   if (wc && isInternal(wc.getURL())) return false
   if (given.has(permission)) return true
+  // WebUSB: a page may ask, private tabs too; the chooser and the devices
+  // kept are usb.ts's. Refused here, requestDevice failed with no chooser.
+  if (permission === 'usb') return true
   const tab = tabOfContents(wc)
   if (tab && model.tabs.get(tab)?.shy) return false
   const site = originOf(details.securityOrigin || origin || details.requestingUrl)
