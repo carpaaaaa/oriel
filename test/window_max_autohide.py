@@ -92,7 +92,7 @@ try:
 
     for round_ in (1, 2):
         b.cmd("window.maximize")
-        m = settle(reaches, f"maximized, down to the screen's bottom ({round_})")
+        m = settle(lambda: reaches(frame()), f"maximized, down to the screen's bottom ({round_})")
         f = frame()
         c, mon = f.get("client"), f.get("monitor")
         t.ok(bool(m), f"maximized ({round_}): the window reaches the screen's bottom, no line under it (client {c}, monitor {mon and mon['monitor']}, fixes {f.get('fixes')})")
