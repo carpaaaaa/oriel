@@ -302,6 +302,15 @@ def button(name, root="chrome"):
     return px(ox + r["x"] + r["width"] / 2), px(oy + r["y"] + r["height"] / 2)
 
 
+def strip_down():
+    """The strip with Exit Full Screen down and at rest: it slides in from
+    above, and a button measured while it slides is measured too high (on
+    the ARM machine the click landed above it, run 48015162863)."""
+    up = settle(lambda: answer({"do": "window.edges", "window": WID})["reveal"], 4)
+    return up and settle(lambda: answer({"do": "ui", "root": "overlay", "window": WID,
+                                         "js": "(e => !!e && e.getAnimations().length === 0)(document.querySelector('.reveal-strip'))"}).get("value"), 3)
+
+
 def strip():
     v = frame()["visual"]
     return px(v["x"] + v["width"] - 240), px(v["y"] + 16)
@@ -318,12 +327,14 @@ def leave_full(way):
     elif way == "button":
         d = frame()["display"]
         move_to(px(d["x"] + d["width"] / 2), px(d["y"]) + 1)
-        up = settle(lambda: answer({"do": "window.edges", "window": WID})["reveal"], 4)
+        up = strip_down()
         p = button("maximize", "overlay") if up else None
         if not t.ok(p is not None, "the pointer at the top: the strip with Exit Full Screen comes down"):
             chord("f11")
             return
         click(*p, 0.8)
+        if settle(lambda: state_of() == "fullScreen", 0.1):
+            print(f"       (clicked Exit Full Screen at {p}; the strip {'still' if answer({'do': 'window.edges', 'window': WID})['reveal'] else 'no longer'} down)")
         move_to(px(d["x"] + d["width"] / 2), px(d["y"] + d["height"] / 2))
     else:  # the menu's command, as the app's own code asks
         b.cmd("window.fullScreen", window=WID, on=False)
@@ -428,7 +439,7 @@ try:
     expect("F11 before minimizing", "fullScreen")
     d = frame()["display"]
     move_to(px(d["x"] + d["width"] / 2), px(d["y"]) + 1)
-    if settle(lambda: answer({"do": "window.edges", "window": WID})["reveal"], 4):
+    if strip_down():
         click(*button("minimize", "overlay"), 1.0)
         healthy("minimized from full screen")
         t.ok(settle(lambda: frame()["minimized"], 4), "the strip's minimize: minimized")
