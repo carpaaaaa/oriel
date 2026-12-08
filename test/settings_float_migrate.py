@@ -35,17 +35,23 @@ def written():
     return json.loads((b.folder() / "prefs.json").read_text(encoding="utf-8"))
 
 
+def written_until(pred, within=6):
+    """prefs.json once it says pred: it is written 400 ms after the last
+    change, later on a slow machine."""
+    end = time.time() + within
+    got = written()
+    while not pred(got) and time.time() < end:
+        got = written()
+    return got
+
+
 try:
     for style in ("system", "search"):
         start(f"float-migrate-{style}", {"float.style": style})
         t.ok(enabled() is True, f"float.style {style}: the floating video is on")
         t.ok(b.state()["prefs"].get("float.enabled") is True, "as the switch says it")
         b.cmd("settings.set", id="float.enabled", value=False)
-        kept = False
-        for _ in range(20):
-            if written().get("float.enabled") is False:
-                kept = True
-                break
+        kept = written_until(lambda p: p.get("float.enabled") is False).get("float.enabled") is False
         t.ok(enabled() is False and kept, "turned off, it is kept")
         b.quit()
 
@@ -53,7 +59,8 @@ try:
     start("float-migrate-off", {"float.enabled": False})
     t.ok(enabled() is False, "a switch left off is off the next time")
     b.cmd("settings.set", id="float.enabled", value=True)
-    t.ok(enabled() is True and "float.enabled" not in written(), "back on, it is the default again and not written")
+    left = written_until(lambda p: "float.enabled" not in p)
+    t.ok(enabled() is True and "float.enabled" not in left, f"back on, it is the default again and not written ({left.get('float.enabled', 'not there')})")
 except Exception as error:
     import traceback
     traceback.print_exc()

@@ -146,7 +146,12 @@ b.quit()
 
 # Kept for the site after a restart.
 start("light", wipe=False)
-t.ok(near(zoom(), 2) and b.state()["prefs"].get(KEY) == 2, f"after a restart the site opens at 200% ({zoom()})")
+t.ok(b.state()["prefs"].get(KEY) == 2, f"after a restart the site's 200% is kept ({b.state()['prefs'].get(KEY)})")
+# The restored tab can say its title before its page is the site's again:
+# the level is waited for, and how long it took said.
+t0 = time.time()
+at = settle(lambda: near(zoom(), 2), "200% again", within=5)
+t.ok(at, f"after a restart the site opens at 200% ({zoom()}, {(b.active() or {}).get('url')}, after {time.time() - t0:.1f} s)")
 b.cmd("view.zoom", reset=True)
 b.quit()
 
