@@ -212,12 +212,14 @@ b.cmd("tab.close", id=shy)
 time.sleep(0.8)
 t.ok(allowed(page, NUMWORKS) is False, "the private tab closed: gone")
 
-# 8. Forget choices takes devices too.
-asks(page)
+# 8. Forget choices takes devices too. (The private window may be in front:
+# the chooser is read from the state, not from the front window's overlay.)
+ev(page, "ask(); 1")
+b.wait_for(chooser, what="the chooser")
 b.call({"do": "usb.fake", "id": page, "op": "add", "device": NUMWORKS})
 b.wait_for(lambda: len(chooser()["devices"]) == 1, what="the device listed")
 time.sleep(0.6)
-b.cmd("usb.answer", device="fake-numworks")
+b.cmd("usb.answer", window=b.window()["windowID"], device="fake-numworks")
 b.wait_for(lambda: allowed(page, NUMWORKS), what="allowed again")
 b.cmd("permission.forget")
 time.sleep(0.3)
