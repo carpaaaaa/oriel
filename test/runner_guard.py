@@ -3,16 +3,23 @@
 runs (GitHub's windows-11-arm image).
 
 On that image a Windows Terminal window running wsl.exe ("Windows Subsystem
-for Linux must be updated... Press any key to install") comes up in the
-middle of a job, in front of Oriel, for 60 seconds: keys and clicks meant for
-Oriel went to it, Win+Left snapped it instead (shots/thick/6-win-left.png of
-run 47134758698). The tests killing wsl.exe when they start was not enough,
-it comes later. This runs in the background for the whole job: it closes that
-window as soon as it shows, and writes down who started it and every change
-of the window in front, with the time, to out/runner-guard.log (printed by
-the job's last step), so a check that fails can be put next to what was in
-front then.
+for Linux must be updated... Press any key to install") comes up in front of
+Oriel in the middle of a job: keys and clicks meant for Oriel went to it,
+Win+Left snapped it instead (shots/thick/6-win-left.png of run 47134758698).
+This guard's own log (run 48012757485) showed who: the runner's agent,
+hosted-compute-agent < provjobd.exe, runs wsl.exe every 30 seconds; on x64
+it answers quietly, on ARM the stub asks to install WSL in a new window.
+Closing that window as it showed (0.25 s) still let it take the keys.
 
+So on ARM, --install points wsl.exe at this script (Image File Execution
+Options, as a debugger): the agent's call ends at once, with no window, and
+is written down (--stopped). The guard itself runs for the whole job: it
+closes any wsl.exe window that still shows, and writes down who started it
+and every change of the window in front, with the time, to
+out/runner-guard.log (printed by the job's last step), so a check that fails
+can be put next to what was in front then.
+
+    python test/runner_guard.py --install  # ARM only: wsl.exe calls end quietly
     python test/runner_guard.py            # runs until the job ends
     python test/runner_guard.py --print    # the log so far
 """
@@ -33,6 +40,35 @@ if sys.platform != "win32":
     sys.exit(0)
 
 LOG.parent.mkdir(parents=True, exist_ok=True)
+ARM = os.environ.get("PROCESSOR_ARCHITECTURE", "").upper() == "ARM64"
+IFEO = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe"
+
+
+def stamp(what):
+    line = f"{time.strftime('%H:%M:%S', time.gmtime())}.{int(time.time() * 1000) % 1000:03d}Z {what}"
+    with LOG.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+if "--stopped" in sys.argv:
+    # Started by Windows in place of wsl.exe: the call is said, and ends.
+    stamp("a wsl.exe call ended quietly: " + " ".join(sys.argv[sys.argv.index("--stopped") + 1:]))
+    sys.exit(0)
+
+if "--install" in sys.argv:
+    if not ARM:
+        print("x64: wsl.exe answers the runner's agent without a window, left as it is")
+        sys.exit(0)
+    import winreg
+    pyw = Path(sys.executable).with_name("pythonw.exe")  # no console, so no window
+    command = f'"{pyw}" "{Path(__file__).resolve()}" --stopped'
+    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, IFEO, 0, winreg.KEY_SET_VALUE | winreg.KEY_QUERY_VALUE | view) as k:
+            winreg.SetValueEx(k, "Debugger", 0, winreg.REG_SZ, command)
+            got = winreg.QueryValueEx(k, "Debugger")[0]
+    stamp(f"wsl.exe calls end quietly from now: {got}")
+    print(f"wsl.exe -> {got}")
+    sys.exit(0)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
@@ -85,10 +121,7 @@ def pid_of(hwnd):
     return pid.value
 
 
-def say(what):
-    line = f"{time.strftime('%H:%M:%S', time.gmtime())}.{int(time.time() * 1000) % 1000:03d}Z {what}"
-    with LOG.open("a", encoding="utf-8") as f:
-        f.write(line + "\n")
+say = stamp
 
 
 def chain(pid, procs, depth=8):
@@ -137,8 +170,9 @@ last_front = None
 while True:
     try:
         procs = processes()
-        # The prompt: wsl.exe itself, and the window it shows in.
-        wsl = [pid for pid, (_, exe) in procs.items() if exe.lower() in ("wsl.exe", "wslhost.exe") and pid not in handled]
+        # The prompt: wsl.exe itself (on ARM, where it asks; on x64 it
+        # answers the agent and goes), and the window it shows in.
+        wsl = [pid for pid, (_, exe) in procs.items() if ARM and exe.lower() in ("wsl.exe", "wslhost.exe") and pid not in handled]
         wins = [(h, p) for h, p in wsl_windows(procs) if p not in handled]
         if wsl or wins:
             for pid in wsl:
