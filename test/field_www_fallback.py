@@ -32,9 +32,25 @@ def settled():
 
 
 def go(text):
+    """The tab once it has come to rest: a second name, and Try HTTPS first's
+    https attempt then http again, are loads in a row, and between two of
+    them the tab can say "not loading" for a moment with the last title or
+    an error (run 48019791721 caught https://www. there). Settled the same
+    for a second."""
     b.cmd("tab.go", id=b.active()["id"], input=text)
     time.sleep(0.8)
-    return b.wait_for(settled, within=40, what=text)
+    key = lambda a: (a["url"], a.get("title"), str(a.get("error")), a.get("loading"))
+    end = time.time() + 40
+    last, since = None, time.time()
+    while time.time() < end:
+        a = settled()
+        if a and last and key(a) == key(last):
+            if time.time() - since >= 1.0:
+                return a
+        else:
+            last, since = a, time.time()
+        time.sleep(0.1)
+    return b.wait_for(settled, within=1, what=text)
 
 
 a = go(f"http://www.zzapexsite-q81.com:{P}/p?q=1")
@@ -43,7 +59,7 @@ t.ok(a["url"] == f"http://zzapexsite-q81.com:{P}/p?q=1" and a["title"] == "deepe
 
 a = go(f"http://zzwwwsite-q81.com:{P}/")
 t.ok(a["url"] == f"http://www.zzwwwsite-q81.com:{P}/" and a["title"] == "home" and not a.get("error"),
-     f"a typed bare name that goes nowhere opens with www. ({a['url']})")
+     f"a typed bare name that goes nowhere opens with www. ({a['url']}, {a.get('title')}, {a.get('error')})")
 
 a = go(f"http://zzapexsite-q81.com:{P}/")
 t.ok(a["url"] == f"http://zzapexsite-q81.com:{P}/" and a["title"] == "home", f"a name that answers is left as typed ({a['url']})")
