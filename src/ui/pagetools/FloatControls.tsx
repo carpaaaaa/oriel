@@ -31,12 +31,15 @@ export function FloatControls() {
   const [seekable, setSeekable] = createSignal(false)
   const [held, setHeld] = createSignal(false)
   const root = document.documentElement
+  // A reading of the video's time taken before a seek can land after the
+  // press is let go: the line jumped back for a moment. Readings wait a beat.
+  let seekedAt = 0
 
   window.set = o => {
     if (o.tuck !== undefined) setTuck(o.tuck)
     if (o.tucked !== undefined) { setTucked(o.tucked); root.classList.toggle('tucked', o.tucked) }
     if (o.playing !== undefined) setPlaying(o.playing)
-    if (o.through !== undefined && !held()) setThrough(o.through)
+    if (o.through !== undefined && !held() && performance.now() - seekedAt > 1000) setThrough(o.through)
     if (o.seekable !== undefined) setSeekable(o.seekable)
     if (o.near !== undefined) root.classList.toggle('near', o.near)
     // Settings > Reduce animations: the buttons come and go at once.
@@ -82,6 +85,7 @@ export function FloatControls() {
     const r = track.getBoundingClientRect()
     const at = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(r.width, 1)))
     setThrough(at)
+    seekedAt = performance.now()
     if (final || performance.now() - last > 80) { last = performance.now(); say(`seek,${at.toFixed(4)}`) }
   }
 

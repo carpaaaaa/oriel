@@ -263,7 +263,10 @@ def main():
              {"type": "mouseUp", "x": int(r[0] + r[2] * 0.8), "y": y, "button": "left", "clickCount": 1})
         b.wait_for(lambda: abs(b.ev(tab, "document.querySelector('video').currentTime") - length * 0.8) < 3, within=5, what="the drag seeking")
         t.ok(True, "dragging along it follows the pointer (to four fifths)")
-        t.ok(abs(float(ctl("parseFloat(document.querySelector('.track i').style.width)")) - 80) < 6, "and the line shows where it is")
+        # The line keeps where the drag let go (a reading of the time taken
+        # before the seek used to land after it and pull the line back).
+        line = lambda: float(ctl("parseFloat(document.querySelector('.track i').style.width)"))
+        t.ok(abs(line() - 80) < 6, f"and the line shows where it is ({line():.1f}%)")
 
         print("- the way home")
         # Its tab in front again: a still of it takes the little window's place
