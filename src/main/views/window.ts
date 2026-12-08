@@ -148,7 +148,7 @@ export class WindowController {
     const rest = (on: boolean) => { for (const v of [this.ui, this.overlay]) if (!v.webContents.isDestroyed()) v.webContents.setBackgroundThrottling(on) }
     this.base.on('minimize', () => rest(true))
     this.base.on('hide', () => rest(true))
-    this.base.on('restore', () => rest(false))
+    this.base.on('restore', () => { rest(false); if (this.unsized) this.setSlots(this.unsized) })
     this.base.on('show', () => rest(false))
     this.base.on('maximize', () => rest(false))
     this.base.on('focus', () => rest(false))
@@ -247,6 +247,7 @@ export class WindowController {
   private layout(): void {
     const { width, height } = this.base.getContentBounds()
     this.ui.setBounds({ x: 0, y: 0, width, height })
+    if (this.unsized) this.setSlots(this.unsized)
     for (const id of this.shown) this.placeOne(id)
     // What floats over the page was placed for the window's size before:
     // into full screen, a maximize or a restore, it stayed where it was, and
@@ -274,9 +275,17 @@ export class WindowController {
     if (!same) { this.overlayRect = follow(this.overlayRect, was, now); this.overlay.setBounds(this.overlayRect) }
   }
 
+  /** Slots the interface sent while the window had no size. */
+  private unsized: { id: ID; rect: Rect; radius: number }[] | null = null
+
   /** The interface measured where pages go. */
   setSlots(slots: { id: ID; rect: Rect; radius: number }[]): void {
     const { width, height } = this.base.getContentBounds()
+    // Minimized, the content is 0x0 on Windows: insets taken from it left the
+    // page a screen larger than its card once back (window_resize_all.py).
+    // They wait for the window's size.
+    if (this.base.isMinimized() || !width || !height) { this.unsized = slots; return }
+    this.unsized = null
     this.slots.clear()
     for (const s of slots) {
       this.slots.set(s.id, {
