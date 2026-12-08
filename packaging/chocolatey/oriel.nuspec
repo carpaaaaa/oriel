@@ -8,6 +8,7 @@
     <owners>carpaaaaa</owners>
     <projectUrl>https://oriel.charstudio.app/</projectUrl>
     <iconUrl>https://cdn.jsdelivr.net/gh/carpaaaaa/oriel@main/build/icon.png</iconUrl>
+    <copyright>Copyright (c) 2026 Office Commun, Copyright (c) 2026 Oriel contributors</copyright>
     <licenseUrl>https://github.com/carpaaaaa/oriel/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <projectSourceUrl>https://github.com/carpaaaaa/oriel</projectSourceUrl>
