@@ -81,8 +81,6 @@ export interface Win32 {
   monitorOf(hwnd: number): { monitor: { left: number; top: number; right: number; bottom: number }; work: { left: number; top: number; right: number; bottom: number } } | null
   /** Windows asked to measure the frame again (WM_NCCALCSIZE), nothing moved. */
   frameChanged(hwnd: number): void
-  /** The window's rectangle set, physical pixels, on Windows' own turn; its state kept. */
-  setWindowRect(hwnd: number, r: { left: number; top: number; right: number; bottom: number }): void
   /** The taskbar's edge and whether it hides until the pointer comes to that edge. */
   taskbar(): { edge: 'left' | 'top' | 'right' | 'bottom'; autoHide: boolean } | null
 }
@@ -97,7 +95,7 @@ let cached: Win32 | null | undefined
  * which add their own messages, every time; found with a trace of the calls, 25 Nov 2026).
  * A call made inside another gets the last answer that method gave (a question) or waits until
  * the first has returned (an order), so nothing is lost and nothing is nested. */
-const ORDERS = new Set(['setStyle', 'show', 'showAsync', 'setPlacement', 'dwmSet', 'frameChanged', 'setWindowRect', 'setAlpha', 'beginMove', 'beginSize'])
+const ORDERS = new Set(['setStyle', 'show', 'showAsync', 'setPlacement', 'dwmSet', 'frameChanged', 'setAlpha', 'beginMove', 'beginSize'])
 const NONE: Record<string, unknown> = {
   keyHeld: false, primaryDown: false, cursor: { x: 0, y: 0 }, style: 0, exStyle: 0, arranged: null, zoomed: false, placement: null,
   dwmFrame: null, windowRect: { left: 0, top: 0, right: 0, bottom: 0 }, rootAt: 0, isWindow: true, topmostOf: [], clientRect: { left: 0, top: 0, right: 0, bottom: 0 },
@@ -290,8 +288,6 @@ function load(): Win32 {
     // sizing messages it sends the window ran Electron's code under koffi's, and
     // borderless full screen took the app down (an access violation in koffi.node).
     frameChanged: hwnd => { SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_FLAGS | 0x4000) },
-    // NOZORDER NOACTIVATE NOOWNERZORDER ASYNCWINDOWPOS: as frameChanged, never inside this call.
-    setWindowRect: (hwnd, r) => { SetWindowPos(hwnd, 0, r.left, r.top, r.right - r.left, r.bottom - r.top, 0x0004 | 0x0010 | 0x0200 | 0x4000) },
     taskbar() {
       // Asked of the shell (a message to explorer, answered while this thread waits):
       // once a second at most, not at every refresh of a window going full screen.

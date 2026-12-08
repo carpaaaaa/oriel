@@ -3,9 +3,10 @@
 
 Reported on 4 Dec 2026 (Oriel 0.1.41, Windows 11, 2560 x 1440 at 100%, taskbar at the bottom,
 Automatically hide the taskbar on): maximized, a line of a pixel or two under the window showed
-what was behind it. Chromium keeps a maximized frameless window's client area 2 px short of a
-hidden taskbar's edge; a window drawn transparent left that line empty. The window now reaches
-the edge; restored, it comes back to its own size, and maximizing again does the same.
+what was behind it. Chromium keeps a really maximized frameless window's client area 2 px short of
+a hidden taskbar's edge, and puts back any other size; a window drawn transparent left that line
+empty. On that screen the window is now maximized by its bounds and covers it; restored, it comes
+back to its own size, and maximizing again does the same. With the taskbar shown, as before.
 
 The test hides the taskbar for its run and puts it back as it was.
 
@@ -98,10 +99,10 @@ try:
         t.ok(bool(m), f"maximized ({round_}): the window reaches the screen's bottom, no line under it (client {c}, monitor {mon and mon['monitor']}, fixes {f.get('fixes')})")
         t.ok(c and abs(c["left"] - mon["monitor"]["left"]) <= 0 and abs(c["right"] - mon["monitor"]["right"]) <= 0 and abs(c["top"] - mon["monitor"]["top"]) <= 0,
              f"maximized ({round_}): and covers the rest of it exactly ({c})")
-        t.ok(f["state"] == "maximized", f"maximized ({round_}): still a maximized window for Windows ({f['state']})")
+        t.ok(f["state"] == "maximized", f"maximized ({round_}): Oriel takes it for maximized, buttons and all ({f['state']})")
         print(f"  shell notification state while maximized: {busy()}")
         time.sleep(0.6)
-        t.ok(frame()["state"] == "maximized" and reaches(frame()), f"maximized ({round_}): it stays so, not maximized again and again ({frame().get('fixes')})")
+        t.ok(frame()["state"] == "maximized" and reaches(frame()), f"maximized ({round_}): it stays so ({frame().get('client')}, fixes {frame().get('fixes')})")
         b.cmd("window.maximize")
         r = settle(lambda: (x := frame())["state"] == "free" and x, f"restored ({round_})")
         t.ok(bool(r) and abs(r["bounds"]["width"] - free["width"]) <= 2 and abs(r["bounds"]["height"] - free["height"]) <= 2,
