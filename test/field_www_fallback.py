@@ -31,46 +31,40 @@ def settled():
     return a if a and not a.get("loading") and (a.get("error") or a.get("title")) else None
 
 
-def go(text):
-    """The tab once it has come to rest: a second name, and Try HTTPS first's
-    https attempt then http again, are loads in a row, and between two of
-    them the tab can say "not loading" for a moment with the last title or
-    an error (run 48019791721 caught https://www. there). Settled the same
-    for a second."""
+def go(text, want):
+    """The tab once it shows what the check expects, or after 40 s as it is.
+    A second name, and Try HTTPS first's https attempt then http again, are
+    loads in a row, and between two of them the tab can say "not loading"
+    with a passing address (run 48019791721 caught https://www. there)."""
     b.cmd("tab.go", id=b.active()["id"], input=text)
     time.sleep(0.8)
-    key = lambda a: (a["url"], a.get("title"), str(a.get("error")), a.get("loading"))
-    end = time.time() + 40
-    last, since = None, time.time()
+    end, a = time.time() + 40, None
     while time.time() < end:
-        a = settled()
-        if a and last and key(a) == key(last):
-            if time.time() - since >= 1.0:
-                return a
-        else:
-            last, since = a, time.time()
+        a = settled() or a
+        if a and want(a):
+            return a
         time.sleep(0.1)
-    return b.wait_for(settled, within=1, what=text)
+    return a or b.wait_for(settled, within=1, what=text)
 
 
-a = go(f"http://www.zzapexsite-q81.com:{P}/p?q=1")
+a = go(f"http://www.zzapexsite-q81.com:{P}/p?q=1", lambda a: a["url"] == f"http://zzapexsite-q81.com:{P}/p?q=1" and a["title"] == "deeper" and not a.get("error"))
 t.ok(a["url"] == f"http://zzapexsite-q81.com:{P}/p?q=1" and a["title"] == "deeper" and not a.get("error"),
      f"a typed www. name that goes nowhere opens without it, path, query and port kept ({a['url']})")
 
-a = go(f"http://zzwwwsite-q81.com:{P}/")
+a = go(f"http://zzwwwsite-q81.com:{P}/", lambda a: a["url"] == f"http://www.zzwwwsite-q81.com:{P}/" and a["title"] == "home" and not a.get("error"))
 t.ok(a["url"] == f"http://www.zzwwwsite-q81.com:{P}/" and a["title"] == "home" and not a.get("error"),
      f"a typed bare name that goes nowhere opens with www. ({a['url']}, {a.get('title')}, {a.get('error')})")
 
-a = go(f"http://zzapexsite-q81.com:{P}/")
+a = go(f"http://zzapexsite-q81.com:{P}/", lambda a: a["url"] == f"http://zzapexsite-q81.com:{P}/" and a["title"] == "home")
 t.ok(a["url"] == f"http://zzapexsite-q81.com:{P}/" and a["title"] == "home", f"a name that answers is left as typed ({a['url']})")
 
-a = go(f"http://zzgone-q81.com:{P}/")
+a = go(f"http://zzgone-q81.com:{P}/", lambda a: (a.get("error") or {}).get("code") == -105 and a["url"] == f"http://zzgone-q81.com:{P}/")
 err = a.get("error") or {}
 t.ok(err.get("code") == -105 and err.get("url") == f"http://zzgone-q81.com:{P}/" and a["url"] == f"http://zzgone-q81.com:{P}/",
      f"both names missing: the page says the name that was asked for ({err}, {a['url']})")
 
 # A link in a page to a dead name: the page's doing, no second try.
-go(f"http://zzapexsite-q81.com:{P}/")
+go(f"http://zzapexsite-q81.com:{P}/", lambda a: a["title"] == "home")
 tab = b.active()["id"]
 b.ev(tab, f"document.body.innerHTML = '<a id=\"l\" href=\"http://zzlinkonly-q81.com:{P}/\">x</a>'; document.getElementById('l').click(); true")
 a = b.wait_for(lambda: (b.active() or {}).get("error") and b.active(), within=30, what="the link's error")
