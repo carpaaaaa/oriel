@@ -567,6 +567,10 @@ try:
         click(*button("minimize"), 1.0)
         healthy(f"{base}, minimized")
         t.ok(settle(lambda: frame()["minimized"], 4), f"{base}: minimized")
+        # The interface measuring where the page goes while minimized (it does
+        # when the frame's state changes): once back, the page fits its card.
+        answer({"do": "ui", "js": "window.dispatchEvent(new Event('resize')), 1", "window": WID})
+        time.sleep(0.3)
         restore_minimized()
         expect(f"{base}, minimized and back", base)
         if base == "maximized":
