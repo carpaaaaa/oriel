@@ -23,7 +23,7 @@ import { probe } from '../paths'
 import { benchRequest } from '../bench/server'
 import { importHooks } from '../import/bring'
 import { writeFileAtomic } from '../model/persist'
-import { actionOf, popupUrl, sendEvent, tabDetails, onActionsChanged, handleApi } from './lib'
+import { actionOf, popupUrl, sendEvent, tabDetails, onActionsChanged, handleApi, held } from './lib'
 import { openPopup, closePopup, popupOf, onPopupChange, placeBeside, POP_ROOM, closedRecently } from './popup'
 import { ask, askToAdd, localize, iconOf } from './ask'
 import { panelOf, togglePanel, closePanel, behaviour, setPanelWidth, forget as forgetPanel, followTab } from './sidepanel'
@@ -31,7 +31,7 @@ import { closeOffscreen } from './offscreen'
 import { stopHosts } from './native'
 import { setupStore, offerFor } from './store'
 import { allowPage, tellPages } from '../settings/internal'
-import { asksForSites, originalManifest, reaches, scriptsFor, writeSites } from './sites'
+import { asksForSites, coversSites, originalManifest, reaches, scriptsFor, writeSites } from './sites'
 
 const STORE = 'https://chromewebstore.google.com/category/extensions'
 /** The profile's partition, for crx:// icons (main/index.ts makes it). */
@@ -608,6 +608,13 @@ export function setupUI(e: ElectronChromeExtensions, p: Session, roots: { extens
   setupStore(p, {
     icon: id => (lib ? `crx://extension-icon/${id}/32/2?partition=${encodeURIComponent(PARTITION)}` : null),
     changed: c => { if (!c.base.isDestroyed()) c.mark('ext') },
+  })
+  // permissions.contains(): the library compares the words, so a site under
+  // "https://*/*" was never held, and Proton Pass asked for it at every sign in.
+  handleApi(e, 'permissions.contains', (ext, asked?: { permissions?: string[]; origins?: string[] }) => {
+    const own = held(e, ext.id)
+    const sites = [...own.origins, ...own.permissions]
+    return (asked?.permissions ?? []).every(x => own.permissions.includes(x)) && (asked?.origins ?? []).every(x => coversSites(sites, x))
   })
   // action.openPopup(): Oriel's popup, at the button.
   handleApi(e, 'browserAction.openPopup', ext => {
