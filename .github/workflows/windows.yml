@@ -188,6 +188,12 @@ jobs:
       - name: Extensions, declarativeNetRequest (regexes that can't freeze the browser)
         if: always()
         run: python test/extensions_dnr.py
+      - name: "Extensions, a popup as big as its page from the page's first look"
+        if: always()
+        run: python test/extensions_popup_size.py
+      - name: Extensions, the sites an extension holds (permissions.contains)
+        if: always()
+        run: python test/extensions_permissions.py
       - name: Updates (and the portable copy)
         if: always()
         run: python test/settings_d_updates.py

@@ -17,6 +17,7 @@ interface Internals {
   ctx: { router: Router; store: { getActiveTabOfCurrentWindow(): WebContents | undefined; getTabById(id: number): WebContents | undefined } }
   api: {
     tabs: { getTabDetails(tab: WebContents): unknown }
+    permissions: { permissionMap: Map<string, { permissions: string[]; origins: string[] }> }
     browserAction: {
       actionMap: Map<string, ActionState>
       getAction(extensionId: string): ActionState
@@ -81,4 +82,10 @@ export function onActionsChanged(e: ElectronChromeExtensions, f: () => void): vo
   const ba = inside(e).api.browserAction
   const original = ba.onUpdate.bind(ba)
   ba.onUpdate = () => { original(); f() }
+}
+
+/** What an extension holds: its APIs and its sites (Manifest V2 keeps both
+ * in one list). */
+export function held(e: ElectronChromeExtensions, extensionId: string): { permissions: string[]; origins: string[] } {
+  return inside(e).api.permissions.permissionMap.get(extensionId) ?? { permissions: [], origins: [] }
 }

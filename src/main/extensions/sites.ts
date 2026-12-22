@@ -139,3 +139,18 @@ export function matchesUrl(pattern: string, url: string): boolean {
 export function scriptsFor(m: Manifest, url: string): boolean {
   return ((m.content_scripts ?? []) as { matches?: string[] }[]).some(c => (c.matches ?? []).some(x => matchesUrl(x, url)))
 }
+
+// Whether the patterns an extension holds reach every site `asked` names, as
+// chrome.permissions.contains answers: by scheme and host, whatever the path
+// (https://a.com/* is under https://*/*).
+export function coversSites(held: string[], asked: string): boolean {
+  const want = parsePattern(asked)
+  if (!want) return false
+  const own = held.map(parsePattern).filter(p => p !== null)
+  const schemes = want.scheme === '*' ? ['http', 'https'] : [want.scheme]
+  const under = (host: string) =>
+    host === '*' || host === want.host
+    || (host.startsWith('*.') && (want.host === host.slice(2) || want.host.endsWith(host.slice(1))))
+  return schemes.every(scheme => own.some(p =>
+    (p.scheme === scheme || (p.scheme === '*' && ['http', 'https'].includes(scheme))) && under(p.host)))
+}
