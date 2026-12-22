@@ -2,8 +2,8 @@
 // in the profile's session, on top of the window and hung from the button
 // that was pressed; the overlay draws its card and arrow behind it.
 //   - Size as Chrome: the page's preferred size within 25..800 x 25..600.
-//     It loads unseen, shows once measured (or after 5 s at the last size,
-//     360 x 240 the first time); for 2 s it follows the page both ways, then
+//     It loads unseen, shows once measured (or after 5 s, at the last size if
+//     it has none, 360 x 240 the first time); for 2 s it follows the page both ways, then
 //     only grows.
 //   - Its page loads twice: first with its scripts held back, then for real.
 //     In Chrome a script finds the window already as big as the page. Here a
@@ -177,12 +177,6 @@ export function openPopup(c: WindowController, profile: Session, id: string, url
     place(p)
     show(p)
   })
-  setTimeout(() => {
-    if (open.get(c) !== p || p.shown || gone(c)) return
-    p.size = lastSize.get(id) ?? FIRST
-    show(p)
-  }, 5000)
-
   wc.setWindowOpenHandler(({ url: target }) => {
     if (/^https?:|^chrome-extension:/i.test(target)) void run({ do: 'tab.new', url: target } as never, { window: c })
     closePopup(c)
@@ -201,7 +195,7 @@ export function openPopup(c: WindowController, profile: Session, id: string, url
   if (!watched.has(c)) {
     watched.add(c)
     c.base.once('closed', () => open.delete(c))
-    c.base.on('resize', () => { const now = open.get(c); if (now) place(now) })
+    c.base.on('resize', () => { const now = open.get(c); if (now?.shown) place(now) })
   }
   const here = () => open.get(c) === p && !wc.isDestroyed()
   void (async () => {
@@ -211,6 +205,11 @@ export function openPopup(c: WindowController, profile: Session, id: string, url
     still.delete(wcId)
     if (!here()) return
     p.opened = Date.now()
+    setTimeout(() => {
+      if (!here() || p.shown || gone(c)) return
+      if (p.size.width <= MIN || p.size.height <= MIN) p.size = lastSize.get(id) ?? FIRST
+      show(p)
+    }, 5000)
     if (!sized) {
       // Empty until its scripts draw it. They need it in view: a hidden page
       // draws nothing, and has no size to say.
