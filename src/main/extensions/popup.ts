@@ -2,9 +2,9 @@
 // in the profile's session, on top of the window and hung from the button
 // that was pressed; the overlay draws its card and arrow behind it.
 //   - Size as Chrome: the page's preferred size within 25..800 x 25..600.
-//     It loads unseen, shows once measured (or after 5 s, at the last size if
-//     it has none, 360 x 240 the first time); for 2 s it follows the page both ways, then
-//     only grows.
+//     It loads unseen, shows once measured (or after 5 s: a page with no size
+//     gets its last one, 360 x 240 the first time); for 2 s it follows the
+//     page both ways, then only grows.
 //   - Its page loads twice: first with its scripts held back, then for real.
 //     In Chrome a script finds the window already as big as the page. Here a
 //     page starts in the size the one before it left, and in none at all when
@@ -30,21 +30,16 @@ export const POP_RADIUS = 12
 const GAP = 6
 /** What of a corner of POP_RADIUS has nothing drawn in it. */
 const CORNER = 3
-/** The first load, without scripts: the longest it may take (a slow PC, just
- * started), and then the longest the page may take to have its size. */
-const LOAD_MS = 3000, SIZED_MS = 1000
-const within = (work: Promise<unknown>, ms: number) =>
-  Promise.race([work.catch(() => {}), new Promise(done => setTimeout(done, ms))])
-/** In that page: its window has taken the page's size, or the page is empty
- * until its scripts draw it. */
-const SIZED = `new Promise(done => {
-  const look = () => {
-    const e = document.documentElement
-    if (innerWidth || innerHeight || !(e.scrollWidth || e.scrollHeight)) done()
-    else setTimeout(look, 4)
-  }
-  look()
-})`
+/** The first load, without scripts: the longest it may take, and then the
+ * longest its page may take to settle in its size. */
+const LOAD_MS = 3000, SETTLE_MS = 1000
+const within = <T>(work: Promise<T>, ms: number): Promise<T | undefined> =>
+  Promise.race([work.catch(() => undefined), new Promise<undefined>(done => setTimeout(done, ms))])
+/** In that page, a frame later: its window, and whether it needs a bigger one. */
+const LOOK = `new Promise(done => requestAnimationFrame(() => {
+  const e = document.documentElement
+  done({ width: innerWidth, height: innerHeight, more: e.scrollWidth > innerWidth || e.scrollHeight > innerHeight })
+}))`
 
 /** The popups in their first load. An extension's page has no scripts in its
  * text (its policy forbids them), so without its files it runs nothing. */
@@ -119,9 +114,9 @@ function place(p: Popup): void {
   changed(p.c)
 }
 
-/** Its real size where nobody sees it: a page only learns the size of its
- * window in a view that shows, and one all out of the window doesn't count as
- * showing. So a corner stays in, which its rounding leaves empty. */
+/** Its size where nobody sees it: a page only learns the size of its window,
+ * and only draws, in a view that shows, and one all out of the window doesn't
+ * count as showing. So a corner stays in, which its rounding leaves empty. */
 function aside(p: Popup): void {
   if (p.view.webContents.isDestroyed() || gone(p.c)) return
   const { width, height } = placeBeside(p.c, p.anchor, p.size)!.rect
@@ -198,26 +193,43 @@ export function openPopup(c: WindowController, profile: Session, id: string, url
     c.base.on('resize', () => { const now = open.get(c); if (now?.shown) place(now) })
   }
   const here = () => open.get(c) === p && !wc.isDestroyed()
+  /** The page has all the room it is going to get, for two looks in a row
+   * (a scrollbar can come and go in between). False if it never settles. */
+  const settle = async (): Promise<boolean> => {
+    const until = Date.now() + SETTLE_MS
+    for (let calm = 0, before = ''; here() && Date.now() < until;) {
+      const at = await within(wc.mainFrame.executeJavaScript(LOOK) as Promise<{ width: number; height: number; more: boolean }>, until - Date.now())
+      if (!at) return false
+      const room = placeBeside(c, anchor, p.size)!.rect
+      const now = `${at.width} ${at.height}`
+      calm = now === before && at.width === room.width && at.height === room.height && (sized || !at.more) ? calm + 1 : 0
+      if (calm) return true
+      before = now
+    }
+    return false
+  }
   void (async () => {
     still.add(wcId)
+    // In view from the start, and small: Windows all but stops the process of
+    // a hidden page while the PC is busy.
+    aside(p)
     await within(wc.loadURL(url), LOAD_MS)
-    if (here()) await within(wc.mainFrame.executeJavaScript(SIZED), SIZED_MS)
+    const settled = here() && await settle()
     still.delete(wcId)
     if (!here()) return
     p.opened = Date.now()
+    const empty = p.size.width <= MIN || p.size.height <= MIN
     setTimeout(() => {
       if (!here() || p.shown || gone(c)) return
       if (p.size.width <= MIN || p.size.height <= MIN) p.size = lastSize.get(id) ?? FIRST
       show(p)
     }, 5000)
-    if (!sized) {
-      // Empty until its scripts draw it. They need it in view: a hidden page
-      // draws nothing, and has no size to say.
-      p.size = lastSize.get(id) ?? p.size
+    if (empty) {
+      // Nothing until its scripts draw it: it shows when they do.
+      p.size = lastSize.get(id) ?? (settled ? p.size : FIRST)
       aside(p)
-    } else if (p.size.width > MIN && p.size.height > MIN) {
-      // A page that stays the size it was doesn't say it again: it shows as
-      // it is. One with only its margins waits for its scripts, as above.
+    } else {
+      // A page that stays the size it was doesn't say it again.
       wc.once('dom-ready', () => { if (here()) show(p) })
     }
     await wc.loadURL(url).catch(() => {})
