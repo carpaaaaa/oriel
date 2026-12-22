@@ -74,8 +74,12 @@ for n, (name, (html, js, want)) in enumerate(POPUPS.items()):
             b.cmd("tab.new", url=f"chrome-extension://{id}/page.html")
             b.wait_for(lambda: b.active()["title"] == "page", what="page")
             runs = 4
+        pressed = time.time()
         press(id)
         b.wait_for(lambda: pop().get("shown"), within=8, what=f"popup ({name})")
+        took = time.time() - pressed
+        # Never by the 5 s it has at most: that is a page which couldn't draw.
+        t.ok(took < 4, f"{name}, {time_}: it opens without waiting ({took:.1f} s)")
         time.sleep(0.9)
         p = pop()
         got = (p["bounds"]["width"], p["bounds"]["height"])

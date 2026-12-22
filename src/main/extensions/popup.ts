@@ -30,8 +30,11 @@ export const POP_RADIUS = 12
 const GAP = 6
 /** What of a corner of POP_RADIUS has nothing drawn in it. */
 const CORNER = 3
-/** The first load, without scripts, gives up on a size after this. */
-const STILL_MS = 500
+/** The first load, without scripts: the longest it may take (a slow PC, just
+ * started), and then the longest the page may take to have its size. */
+const LOAD_MS = 3000, SIZED_MS = 1000
+const within = (work: Promise<unknown>, ms: number) =>
+  Promise.race([work.catch(() => {}), new Promise(done => setTimeout(done, ms))])
 /** In that page: its window has taken the page's size, or the page is empty
  * until its scripts draw it. */
 const SIZED = `new Promise(done => {
@@ -200,20 +203,24 @@ export function openPopup(c: WindowController, profile: Session, id: string, url
     c.base.once('closed', () => open.delete(c))
     c.base.on('resize', () => { const now = open.get(c); if (now) place(now) })
   }
+  const here = () => open.get(c) === p && !wc.isDestroyed()
   void (async () => {
     still.add(wcId)
-    await Promise.race([
-      wc.loadURL(url).then(() => wc.mainFrame.executeJavaScript(SIZED)).catch(() => {}),
-      new Promise(done => setTimeout(done, STILL_MS)),
-    ])
+    await within(wc.loadURL(url), LOAD_MS)
+    if (here()) await within(wc.mainFrame.executeJavaScript(SIZED), SIZED_MS)
     still.delete(wcId)
-    if (open.get(c) !== p || wc.isDestroyed()) return
+    if (!here()) return
     p.opened = Date.now()
-    // A page that stays the size it was doesn't say it again: it shows as it
-    // is, unless it is as good as empty until its scripts draw it.
-    const settled = () => { if (sized && open.get(c) === p) show(p) }
-    if (p.size.width > MIN && p.size.height > MIN) wc.once('dom-ready', settled)
+    if (!sized) {
+      // Empty until its scripts draw it. They need it in view: a hidden page
+      // draws nothing, and has no size to say.
+      p.size = lastSize.get(id) ?? p.size
+      aside(p)
+    } else if (p.size.width > MIN && p.size.height > MIN) {
+      // A page that stays the size it was doesn't say it again: it shows as
+      // it is. One with only its margins waits for its scripts, as above.
+      wc.once('dom-ready', () => { if (here()) show(p) })
+    }
     await wc.loadURL(url).catch(() => {})
-    settled()
   })()
 }
