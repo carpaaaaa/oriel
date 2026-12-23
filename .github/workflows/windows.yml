@@ -60,6 +60,9 @@ jobs:
       - name: The blocker, a day's lists leave ordinary addresses alone
         if: always()
         run: python test/blocker_conditions.py
+      - name: WhatsApp's tab stays awake, so it never starts over
+        if: always()
+        run: python test/tabs_sleep_whatsapp.py
       - name: Data, passwords in pages
         if: always()
         run: python test/data_fill.py

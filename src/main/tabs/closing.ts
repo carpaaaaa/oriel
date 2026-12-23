@@ -20,6 +20,7 @@ import { runtimes } from '../views/tabs'
 import { benchRequest } from '../bench/server'
 import { allowPage, openInternal, scheme, tellPages } from '../settings/internal'
 import { holdsTyping, keptAwake, shyAwake, siteOf } from './sleep'
+import { awakeByItself, awakeKey } from '../../shared/awake'
 
 /** How long a tab is left before it closes, in ms; null when never.
  * `close.after` (seconds) stands in for the chosen time, for the tests. */
@@ -182,9 +183,11 @@ handle('tab.keepAwake', ({ id, on }) => {
     if (on) set.add(site); else set.delete(site)
     shyAwake.set(t.id, set)
   } else {
-    const sites = new Set(model.pref<string[]>('tabs.awakeSites') ?? [])
-    if (on) sites.add(site); else sites.delete(site)
-    model.setPref('tabs.awakeSites', sites.size ? [...sites].sort() : undefined)
+    // A site awake by itself (WhatsApp) is listed when turned off instead.
+    const key = awakeKey(site)
+    const sites = new Set(model.pref<string[]>(key) ?? [])
+    if (on !== awakeByItself.includes(site)) sites.add(site); else sites.delete(site)
+    model.setPref(key, sites.size ? [...sites].sort() : undefined)
   }
   model.updateTab(id, { awake: on || undefined })
 })

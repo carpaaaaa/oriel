@@ -8,6 +8,7 @@ import { state } from '../lib/store'
 import type { Command } from '../../shared/commands'
 import type { TabView } from '../../shared/state'
 import type { Entry } from './bridge'
+import { siteStaysAwake } from '../../shared/awake'
 import {
   P, label, pinOf, folderEntries, canMakeIn, canMoveFolder, spaceSymbol, spaceIcons, spaceIconNames, currentSpace, spaceKeyMod,
 } from '../sidebar/derive'
@@ -79,7 +80,7 @@ function keptAwake(t: TabView): boolean {
   const site = siteOf(t)
   if (!site) return false
   if (t.shy) return !!t.awake
-  return ((state.prefs['tabs.awakeSites'] as string[] | undefined) ?? []).includes(site)
+  return siteStaysAwake(site, key => (state.prefs as Record<string, unknown>)[key])
 }
 
 /** Shield's host for a tab (without www), while Shield is on, outside a private tab. */

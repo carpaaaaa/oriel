@@ -6,6 +6,7 @@ import { model, type TabRecord } from '../model/model'
 import { runtimes, onPageSession } from '../views/tabs'
 import { savingPower } from '../window/power'
 import { testEnv } from '../testhooks'
+import { siteStaysAwake } from '../../shared/awake'
 
 /** Windows short of memory (under 15% or 1.5 GB free): tabs left alone 2
  * minutes sleep, whatever the pace, as Chrome's Memory Saver does under
@@ -61,7 +62,7 @@ export function keptAwake(t: TabRecord): boolean {
   const site = siteOf(t.url)
   if (!site) return false
   if (t.shy) return !!shyAwake.get(t.id)?.has(site)
-  return (model.pref<string[]>('tabs.awakeSites') ?? []).includes(site)
+  return siteStaysAwake(site, key => model.pref(key))
 }
 
 const typedScript = `(() => {
