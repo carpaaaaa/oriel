@@ -51,12 +51,22 @@ def tidy():
 def awake_item():
     """Keep This Site Awake in WhatsApp's menu: ticked or not; a click on it."""
     sel = f'.row[data-tab="{chat}"]'
-    r = k.rect(sel)
-    k.js(f"document.querySelector({json.dumps(sel)}).dispatchEvent(new MouseEvent('contextmenu', {{ bubbles: true, cancelable: true, clientX: {r['x'] + 30}, clientY: {r['y'] + 12} }})); return 1")
     find = "const e = [...document.querySelectorAll('.menu-item')].find(x => x.dataset.label === 'Keep This Site Awake');"
-    b.wait_for(lambda: k.js(find + " return !!e", root="overlay"), what="the tab's menu")
-    ticked = k.js(find + " return !!e.querySelector('.menu-check svg, .menu-check:not(:empty)')", root="overlay")
-    k.js(find + " e.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true })); e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); return 1", root="overlay")
+
+    def opened():
+        """In a window on screen, a page just chosen takes the keys, and a menu
+        that loses them closes: asked for again until it is there."""
+        if k.js(find + " return !!e", root="overlay"):
+            return True
+        r = k.rect(sel)
+        k.js(f"document.querySelector({json.dumps(sel)}).dispatchEvent(new MouseEvent('contextmenu', {{ bubbles: true, cancelable: true, clientX: {r['x'] + 30}, clientY: {r['y'] + 12} }})); return 1")
+        time.sleep(0.5)
+        return k.js(find + " return !!e", root="overlay")
+
+    b.wait_for(opened, every=0.5, what="the tab's menu")
+    # Read and clicked in one go, so nothing closes it in between.
+    ticked = k.js(find + " const on = !!e.querySelector('.menu-check'); e.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));"
+                  " e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); return on", root="overlay")
     time.sleep(0.5)
     return ticked
 
