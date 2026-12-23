@@ -14,7 +14,7 @@ import sources from './lists.json'
 
 /** The engine's own format version and this file's: either changing makes
  * a kept engine.bin unreadable, and it is made again from the lists. */
-const FORMAT = 2
+const FORMAT = 3
 export const ENGINE_VERSION = GHOSTERY_ENGINE * 100 + FORMAT
 
 /** `sha256` pins a source to one exact text (the resources). */
@@ -26,7 +26,12 @@ export const listSources: Source[] = sources.lists
 export const resourceSource: Source = sources.resources
 
 /** What the engine takes from the lists. HTML filtering needs the response
- * body, which Electron's webRequest never gives: off, as cap_html_filtering. */
+ * body, which Electron's webRequest never gives: off, as cap_html_filtering.
+ * Its "optimizations" are off too: they fuse filters that look alike into
+ * one and forget which of them an !#if or a $badfilter turned off, so one
+ * meant for another browser blocks again (with the filter prepare leaves
+ * out below, every address with "de" in it, 22 December 2026). Asking each
+ * filter costs about 10 microseconds more a request. */
 export const CONFIG = {
   loadNetworkFilters: true,
   loadCosmeticFilters: true,
@@ -37,7 +42,7 @@ export const CONFIG = {
   loadPreprocessors: true,
   enableHtmlFiltering: false,
   enableMutationObserver: true,
-  enableOptimizations: true,
+  enableOptimizations: false,
   integrityCheck: true,
 }
 
@@ -111,13 +116,28 @@ export function looksLikeResources(text: string, least = 20): boolean {
 /** A cosmetic filter's separator (##, #@#, #?#, #$#, #%# and their exceptions). */
 const COSMETIC = /#@?(?:\$\??|\?|%)?#/
 const DIRECTIVE = /^!#(?:if|else|endif)\b/
+/** What follows the `$` that starts a filter's options: an option's name. */
+const OPTION = /^~?[\w-]+(?:[=,]|$)/
+
+/** Where a filter's options start, or -1: the last `$` with an option after
+ * it, as uBlock Origin looks for it, not one that ends a regex. */
+function optionsAt(filter: string): number {
+  let at = filter.lastIndexOf('$')
+  while (at >= 0 && !OPTION.test(filter.slice(at + 1))) at = at > 0 ? filter.lastIndexOf('$', at - 1) : -1
+  return at
+}
 
 /** uBlock Origin's `$all` and `$popup`, put as the engine can read them.
  * The engine reads `$all` as a plain filter, which never stops a page (only
  * a filter for pages does, as in uBlock Origin): it becomes one filter for
  * pages ($document) and one for everything else ($~document), and a pop-up
  * filter. A `$popup` filter, which the engine drops, goes to the pop-up
- * filters without it. The pop-up filters keep the !#if around them. */
+ * filters without it. The pop-up filters keep the !#if around them.
+ * A filter with a `$` in an option's value (ipaddress=/^1$/) is left out:
+ * the engine takes that `$` for the start of the options and all before it
+ * for the pattern, where to=com|de|in reads "or anything with de in it".
+ * Only options or values the engine doesn't have come with one, and it
+ * leaves those filters out itself when it reads them right. */
 export function prepare(text: string): { network: string; popups: string } {
   const network: string[] = []
   const popups: string[] = []
@@ -125,8 +145,9 @@ export function prepare(text: string): { network: string; popups: string } {
     const t = line.trim()
     if (DIRECTIVE.test(t)) { network.push(line); popups.push(line); continue }
     if (!t || t[0] === '!' || t[0] === '[' || COSMETIC.test(t)) { network.push(line); continue }
-    const at = t.lastIndexOf('$')
+    const at = optionsAt(t)
     if (at < 0) { network.push(line); continue }
+    if (/(?:^|[^\\])\$/.test(t.slice(at + 1))) continue
     const options = t.slice(at + 1).split(',')
     const names = options.map(o => o.split('=')[0].trim().toLowerCase())
     const all = names.indexOf('all')

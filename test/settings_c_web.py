@@ -61,6 +61,9 @@ class Handler(BaseHTTPRequestHandler):
 
 class Dual(ThreadingHTTPServer):
     daemon_threads = True
+    # A page asks for many things at once: past the 5 connections waiting that
+    # are the default, Windows refuses the others on a busy computer.
+    request_queue_size = 64
     context = None
     tls = True
 

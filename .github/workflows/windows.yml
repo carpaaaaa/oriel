@@ -57,6 +57,9 @@ jobs:
       - name: "The places under the field fit a small window and scroll"
         if: always()
         run: python test/field_list_scroll.py
+      - name: The blocker, a day's lists leave ordinary addresses alone
+        if: always()
+        run: python test/blocker_conditions.py
       - name: Data, passwords in pages
         if: always()
         run: python test/data_fill.py
